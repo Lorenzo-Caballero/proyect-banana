@@ -8515,9 +8515,14 @@
       ptFiltroPoner(nombre === "retiros" ? "retiro" : "todos");
       cargarPeticiones();
       cargarRetiros();
-      // Es una cola operativa: el jugador está esperando, y el worker corre
-      // cada minuto, así que la vista se refresca sola.
-      pollPeticionesVista = setInterval(()=>{ cargarPeticiones(); cargarRetiros(); }, 25000);
+      // Es una cola operativa y es LA PLATA: el jugador pidió un depósito dentro
+      // del juego y está esperando que aparezca para que se lo aprueben. El
+      // sondeador trae las solicitudes del panel cada minuto, así que sondear
+      // la vista cada 10s (no 25s) acorta lo que el operador tarda en VERLA una
+      // vez que el worker la trajo. Era la mitad del "las peticiones aparecen
+      // tarde": la otra mitad, que el worker no las leyera durante una pausa del
+      // WAF, se arregló en aprobar_cargas.py (_panel_lectura_prioritaria).
+      pollPeticionesVista = setInterval(()=>{ cargarPeticiones(); cargarRetiros(); }, 10000);
     }
     if(nombre==="cargas"){
       cargarCargas();
@@ -8639,6 +8644,17 @@
   window.addEventListener("hashchange", ()=>{
     const v = rutaDelHash();
     if(v !== vistaActual) navegar(v, false);
+  });
+
+  /* Volver a la pestaña refresca YA la cola que estás mirando, sin esperar el
+     próximo sondeo. El operador suele dejar el CRM en segundo plano y volver
+     cuando le avisan que un jugador cargó: ahí la petición tiene que estar,
+     no aparecer 10s después. Solo las colas operativas (plata esperando). */
+  document.addEventListener("visibilitychange", ()=>{
+    if(document.hidden) return;
+    if(vistaActual === "peticiones" || vistaActual === "retiros"){ cargarPeticiones(); cargarRetiros(); }
+    else if(vistaActual === "por_aprobar") cargarPorAprobar();
+    else if(vistaActual === "cargas"){ cargarCargas(); actualizarContadoresCargas(); }
   });
 
   /* Al entrar (o volver de un F5) se respeta la URL. Se llama despues del

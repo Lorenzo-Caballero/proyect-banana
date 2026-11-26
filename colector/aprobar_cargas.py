@@ -243,6 +243,34 @@ def _panel_lectura_permitida(que: str) -> bool:
     return False
 
 
+def _panel_lectura_prioritaria(que: str) -> bool:
+    """Como _panel_lectura_permitida pero para la lectura CRITICA: las
+    solicitudes de carga, donde hay un jugador esperando que aparezca su
+    deposito. La diferencia con las lecturas auxiliares (saldos, libro, stock):
+
+      - Un rate_limit SI la frena. El panel contesto 429 con retry-after, o sea
+        "pará": pegarle de nuevo solo empeora la pausa.
+      - Un challenge de WAF NO. Es por request y la siguiente suele pasar sola
+        (la misma razon por la que leer_json reintenta). Frenar las peticiones
+        durante esa pausa dejaba al jugador INVISIBLE toda la escalada del
+        fusible --minutos-- cuando un reintento la habria mostrado enseguida.
+        Era la causa real de "las peticiones aparecen tarde": la lectura de la
+        plata quedaba en la misma bolsa que los 3.000 saldos que pueden esperar.
+
+    Si el intento igual choca, traer_solicitudes re-pausa con su propio manejo;
+    no se pierde la proteccion, solo se deja de castigar al que espera plata."""
+    restante = _espera_panel_restante()
+    if restante <= 0:
+        return True
+    if _estado_panel_leer().get("motivo") == "rate_limit":
+        if not PASADA.get("pausa_peticiones_reportada"):
+            log.warning("panel: rate_limit activo (%ds), ni las solicitudes se leen (%s)",
+                        restante, que)
+            PASADA["pausa_peticiones_reportada"] = True
+        return False
+    return True   # pausa por WAF: la peticion se intenta igual (es la plata)
+
+
 def _motivo_pausa_panel() -> str:
     return "rate_limit" if _estado_panel_leer().get("motivo") == "rate_limit" else "waf"
 
@@ -501,7 +529,7 @@ def traer_solicitudes(ctx, dias: int) -> tuple[list, list] | None:
     puede pedir un retiro desde el boton de la plataforma y sin esto nadie se
     enteraba hasta que abria el panel a ojo.
     """
-    if not _panel_lectura_permitida("solicitudes pendientes"):
+    if not _panel_lectura_prioritaria("solicitudes pendientes"):
         PASADA["peticiones"] = _motivo_pausa_panel()
         return None
     hoy = datetime.now().date()

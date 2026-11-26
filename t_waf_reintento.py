@@ -315,6 +315,41 @@ chequear('las cargas pendientes tambien',
          'es la lectura de la plata: un challenge le cuesta un minuto al jugador')
 
 # ---------------------------------------------------------------------------
+print('\n=== 6b. La peticion (la plata) NO se frena por una pausa de WAF ===')
+# "Las peticiones aparecen tarde": durante una pausa del WAF, traer_solicitudes
+# se saltaba ENTERA --misma bolsa que los 3.000 saldos-- y el jugador quedaba
+# invisible toda la escalada del fusible. Ahora usa _panel_lectura_prioritaria:
+# un challenge de WAF se intenta igual (la siguiente request suele pasar), pero
+# un rate_limit (429 + retry-after) si la frena.
+chequear('traer_solicitudes usa la puerta PRIORITARIA, no la auxiliar',
+         any(isinstance(n, ast.Name) and n.id == '_panel_lectura_prioritaria'
+             for n in ast.walk(f)) and
+         not any(isinstance(n, ast.Name) and n.id == '_panel_lectura_permitida'
+                 for n in ast.walk(f)),
+         'si vuelve a _panel_lectura_permitida, la pausa de saldos vuelve a tapar la plata')
+
+import types
+_fn = next(n for n in arbol.body
+           if isinstance(n, ast.FunctionDef) and n.name == '_panel_lectura_prioritaria')
+
+def _correr_prioritaria(restante, motivo):
+    ns = {
+        'PASADA': {},
+        '_espera_panel_restante': lambda: restante,
+        '_estado_panel_leer': lambda: {'motivo': motivo},
+        'log': types.SimpleNamespace(warning=lambda *a, **k: None),
+    }
+    exec(compile(ast.Module([_fn], []), RUTA, 'exec'), ns)
+    return ns['_panel_lectura_prioritaria']('solicitudes pendientes')
+
+chequear('sin pausa activa: lee', _correr_prioritaria(0, 'waf') is True)
+chequear('pausa por WAF: lee IGUAL (la siguiente request suele pasar)',
+         _correr_prioritaria(120, 'waf') is True,
+         'es la lectura de la plata; frenarla deja al jugador invisible minutos')
+chequear('pausa por rate_limit: NO lee (el panel dijo 429, pegarle empeora)',
+         _correr_prioritaria(120, 'rate_limit') is False)
+
+# ---------------------------------------------------------------------------
 print('\n=== 7. El espejo reintenta por PAGINA, no toda la lista ===')
 # Son ~62 paginas y casi un minuto de trabajo: si el challenge pega en la 50,
 # volver a empezar no entra en el minuto del cron.
