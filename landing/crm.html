@@ -3845,6 +3845,9 @@
         <div id="gnVipCreateState" class="cfg-hint" role="status" aria-live="polite" style="margin-top:10px"></div>
       </div>
     </div>
+    <div id="gnPlatformUnknown" class="cfg-hint" role="status" style="display:none;margin:16px;padding:14px;border:1px solid var(--line);border-radius:12px">
+      No se pudo confirmar qué plataforma usa este CRM. Las funciones de jugadores están pausadas hasta recuperar esa configuración.
+    </div>
     <div class="us-cards" id="usCards"></div>
     <div class="us-filtros">
       <label class="search">
@@ -8691,7 +8694,7 @@
     // Usuarios: mismo criterio que Transacciones -- vista de
     // consulta/dashboard, sin auto-refresh. Se recarga con cada cambio de
     // filtro/orden/pagina, igual que admin.html hacia antes.
-    if(nombre==="usuarios" && gnPlataformaJuego !== "ganamos_vip"){
+    if(nombre==="usuarios" && gnPlataformaJuego === "ganamos_online"){
       cargarUsuarios();
     }
     // Finanzas: gate propio (fnVerificado), no el login general -- ver
@@ -8771,7 +8774,7 @@
 
   function navegar(vista, escribirHash){
     if(!VISTAS.includes(vista)) vista = "chats";
-    if(gnPlataformaJuego === "ganamos_vip" && !["usuarios","agentes","suscripcion","config"].includes(vista)){
+    if(gnPlataformaJuego !== "ganamos_online" && !["usuarios","agentes","suscripcion","config"].includes(vista)){
       vista = "usuarios";
     }
     vistaActual = vista;
@@ -9825,14 +9828,16 @@ async function credTabla(cual){
   let gnCargada = null;   // null = sin datos (no admin / error); bool si se supo
   let gnVipKeyCargada = false;
   let gnVipSecretStoreReady = false;
-  let gnPlataformaJuego = "ganamos_online";
+  let gnPlataformaJuego = "desconocida";
 
   function gnAplicarModoPlataforma(){
     const esVip = gnPlataformaJuego === "ganamos_vip";
+    const esOnline = gnPlataformaJuego === "ganamos_online";
+    const modoLimitado = !esOnline;
     const permitidas = new Set(["usuarios","agentes","suscripcion","config"]);
     document.querySelectorAll(".rail-item[data-nav]").forEach(el=>{
       const nav = el.getAttribute("data-nav");
-      if(esVip && !permitidas.has(nav)){
+      if(modoLimitado && !permitidas.has(nav)){
         el.dataset.gpVipHidden = "1";
         el.style.display = "none";
       } else if(el.dataset.gpVipHidden){
@@ -9841,21 +9846,30 @@ async function credTabla(cual){
       }
     });
     $("#gnVipUserLookup").style.display = esVip ? "" : "none";
+    $("#gnPlatformUnknown").style.display = gnPlataformaJuego === "desconocida" ? "" : "none";
     [".us-cards",".us-filtros",".us-tabla-wrap",".us-paginador"].forEach(sel=>{
       const el = $("#viewUsuarios").querySelector(sel);
-      if(el) el.style.display = esVip ? "none" : "";
+      if(el) el.style.display = modoLimitado ? "none" : "";
     });
-    if(esVip) detenerPolling();
-    if(esVip && typeof vistaActual !== "undefined" && !permitidas.has(vistaActual)){
+    if(modoLimitado) detenerPolling();
+    if(modoLimitado && typeof vistaActual !== "undefined" && !permitidas.has(vistaActual)){
       navegar("usuarios", false);
     }
   }
+  gnAplicarModoPlataforma();
 
   async function gnCargar(){
     let d;
     try{ d = await jget({accion:"estado"}, API_INTEG); }catch(e){ d = null; }
     if(!d || !d.ok){
-      $("#gnEstado").textContent = "Solo un admin puede ver y cargar estas credenciales.";
+      gnPlataformaJuego = "desconocida";
+      gnCargada = null;
+      gnVipKeyCargada = false;
+      gnVipSecretStoreReady = false;
+      gnAplicarModoPlataforma();
+      $("#gnVipUserLookupBtn").disabled = true;
+      $("#gnVipCreateBtn").disabled = true;
+      $("#gnEstado").textContent = "No se pudo leer la plataforma de este CRM. Las consultas quedan pausadas.";
       return;
     }
     const esVip = d.plataforma_juego === "ganamos_vip";
@@ -17761,12 +17775,12 @@ ${cuando}.
     mostrarShell();
     pintarCreditosCrm();
     await gnCargar(); // detecta la plataforma antes de abrir la ruta guardada
-    if(gnPlataformaJuego !== "ganamos_vip"){
+    if(gnPlataformaJuego === "ganamos_online"){
       cargarLista();
       iniciarPolling();
     }
     aplicarRuta();
-    gpAvisosRevisar();
+    if(gnPlataformaJuego === "ganamos_online") gpAvisosRevisar();
   });
 
   // ---------- logout ----------
@@ -18475,12 +18489,12 @@ ${cuando}.
     mostrarShell();
     pintarCreditosCrm();
     await gnCargar(); // determina el tenant antes de iniciar lecturas Online
-    if(gnPlataformaJuego !== "ganamos_vip"){
+    if(gnPlataformaJuego === "ganamos_online"){
       cargarLista();
       iniciarPolling();
     }
     aplicarRuta();
-    gpAvisosRevisar();
+    if(gnPlataformaJuego === "ganamos_online") gpAvisosRevisar();
   }
   arrancar();
 })();
