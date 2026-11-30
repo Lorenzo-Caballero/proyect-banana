@@ -97,11 +97,11 @@ fase.
 - Aún no se aplicaron migraciones en el VPS ni se publicó la rama candidata.
   Antes de una publicación se debe desplegar mediante una lista explícita de
   archivos y backup, nunca con `git pull` en el árbol de producción modificado.
-- La clave maestra dedicada `CRM_SECRET_ENCRYPTION_KEY` falta en producción
-  según la última comprobación de configuración. La migración 19 y el código
-  usan esta clave independiente de `JWT_SECRET`; el comentario de la migración
-  se corrigió para reflejarlo. Hasta configurarla fuera del repositorio, el
-  guardado de secretos VIP permanece deshabilitado.
+- Se instaló una clave maestra aleatoria dedicada `CRM_SECRET_ENCRYPTION_KEY`
+  en el archivo local del VPS, con permisos `0600` y una copia previa. No se
+  imprimió ni se guardó en el repo. La migración 19 y el código usan esta clave
+  independiente de `JWT_SECRET`. Al desplegar el conector y aplicar la
+  migración, quedará habilitado el cifrado por tenant.
 
 ## Estado
 
@@ -124,9 +124,8 @@ fase.
   redirecciones ni desactivar validación de certificados.
 - [x] Mantener el formulario Online oculto en el CRM VIP.
 - [ ] Aplicar migración y desplegar los cambios.
-- [ ] Configurar `CRM_SECRET_ENCRYPTION_KEY` en producción (32+ caracteres
-  aleatorios, fuera del repositorio); no se reutilizará `JWT_SECRET` como clave
-  de cifrado.
+- [x] Configurar `CRM_SECRET_ENCRYPTION_KEY` en producción (64 caracteres
+  hexadecimales aleatorios, fuera del repositorio); no se reutilizó `JWT_SECRET`.
 - [ ] Crear el tenant y su operador CRM aislado.
 - [ ] Validar sesión y una consulta protegida con el token emitido por el panel.
 - [ ] Integrar el alta VIP con la tabla de usuarios y el flujo de registro CRM.
@@ -153,7 +152,9 @@ archivo preexistente.
 
 **Aún no se creó ni desplegó `GanamosViptest`.** La rama `codex/ganamosviptest`
 ya contiene la reconciliación local de código, los cambios del VPS seleccionados
-y el esqueleto de plataforma/secretos VIP. La lista del panel se verificó en el
+y el esqueleto de plataforma/secretos VIP. La clave maestra de producción quedó
+preparada con respaldo y permisos `0600`, pero aún no se aplicaron migraciones
+ni se desplegó el código. La lista del panel se verificó en el
 navegador y está vacía (`count: 0`), pero ese endpoint requiere autorización web
 no documentada; no se copiarán cookies del navegador al CRM. No se probó la API
 con el token (en la captura aparece enmascarado), no se creó ningún jugador y
