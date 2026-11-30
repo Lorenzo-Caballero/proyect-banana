@@ -4,7 +4,7 @@
  *
  * EL MODELO (decisión del dueño, 29/09/2026, para poder vender el servicio):
  * el cliente carga créditos en pesos transfiriendo USDT, y de ese saldo se le
- * descuenta un 2% de cada carga que procesa. Cuando se queda sin créditos se
+ * descuenta un 1% de cada carga que procesa. Cuando se queda sin créditos se
  * le bloquea el CRM — el mismo mecanismo de la suscripción (migración 04), que
  * deja andando el bot, el chatbot y la plataforma de sus jugadores: el que
  * tiene que resolver es él, y sus jugadores no se enteran.
@@ -40,7 +40,7 @@
 declare(strict_types=1);
 
 /** Cuánto se cobra por cada carga, si el cliente no tiene un valor propio. */
-const CRED_COMISION_PCT_DEFAULT = 2.00;
+const CRED_COMISION_PCT_DEFAULT = 1.00;
 
 /** Ventana que el cron reenvía en cada pasada. Una pasada perdida se recupera
  *  sola, sin estado que mantener: mismo criterio que el libro de operaciones.

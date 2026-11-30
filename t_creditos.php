@@ -1,9 +1,9 @@
 <?php
 /**
- * t_creditos.php — Créditos prepagos: cobrar el 2% y cargar con USDT.
+ * t_creditos.php — Créditos prepagos: cobrar el 1% y cargar con USDT.
  *
  * EL MODELO con el que se vende el servicio (29/09/2026): el cajero carga
- * créditos en pesos transfiriendo USDT, y se le descuenta un 2% de cada carga
+ * créditos en pesos transfiriendo USDT, y se le descuenta un 1% de cada carga
  * que procesa. Sin créditos se le bloquea el CRM.
  *
  * LO QUE ESTOS CHEQUEOS CUIDAN, que es donde esto sale caro:
@@ -333,22 +333,22 @@ if (!$pdo) {
            (cliente_id, via, referencia, usuario, monto_carga, comision_pct, comision_ars, cuando)
          VALUES (?,?,?,?,?,?,?,NOW())');
 
-    // Una carga de 10.000 al 2% = 200, que es el ejemplo del dueño.
+    // Una carga de 10.000 al 1% = 100.
     $cobrado = 0.0;
     for ($pasada = 1; $pasada <= 5; $pasada++) {
         // el cron reenvía la MISMA ventana cinco veces
         foreach ([['transferencia', 'REC-1', 10000.0], ['juego', 'MOV-9', 5000.0]] as [$via, $ref, $m]) {
-            $com = round($m * 2 / 100, 2);
-            $ins->execute([1, $via, $ref, 'holatest1', $m, 2.0, $com]);
+            $com = round($m * 1 / 100, 2);
+            $ins->execute([1, $via, $ref, 'holatest1', $m, 1.0, $com]);
             if ($ins->rowCount() > 0) { $cobrado += $com; }
         }
     }
     chequear('5 pasadas sobre la misma ventana cobran UNA sola vez',
-             abs($cobrado - 300.0) < 0.001,
-             "cobró $cobrado en vez de 300 -- el cron corre cada 5 min: esto le vacía el saldo");
-    chequear('una carga de 10.000 al 2% cobra 200 (el ejemplo del dueño)',
+             abs($cobrado - 150.0) < 0.001,
+             "cobró $cobrado en vez de 150 -- el cron corre cada 5 min: esto le vacía el saldo");
+    chequear('una carga de 10.000 al 1% cobra 100',
              abs((float)$pdo->query("SELECT comision_ars FROM consumos_plataforma
-                                      WHERE referencia = 'REC-1'")->fetchColumn() - 200.0) < 0.001);
+                                      WHERE referencia = 'REC-1'")->fetchColumn() - 100.0) < 0.001);
     chequear('quedan 2 filas, una por carga',
              (int)$pdo->query('SELECT COUNT(*) FROM consumos_plataforma')->fetchColumn() === 2);
     /* Los dos caminos de la plata se cobran: si solo se contara `recargas`,
@@ -357,7 +357,7 @@ if (!$pdo) {
              (int)$pdo->query("SELECT COUNT(DISTINCT via) FROM consumos_plataforma")->fetchColumn() === 2);
     /* La misma referencia en OTRO cliente sí se cobra: la clave lleva el
        cliente adelante. */
-    $ins->execute([2, 'transferencia', 'REC-1', 'otro', 1000.0, 2.0, 20.0]);
+    $ins->execute([2, 'transferencia', 'REC-1', 'otro', 1000.0, 1.0, 10.0]);
     chequear('la misma referencia de OTRO cliente sí se cobra', $ins->rowCount() === 1);
     $pdo->exec('DROP DATABASE t_cred');
 }

@@ -260,7 +260,7 @@ switch ($accion) {
             'SELECT id,nombre,slug,ruta_slug,dominio,path_tenant,db_nombre,producto,aprovisionado,aprov_detalle,cobro_alias,coins_por_peso,estado,creado,
                     saldo_usd,costo_diario_usd,suscripcion_estado,trial_hasta'
                     . (tiene_col_clientes($pdo, 'plataforma_juego') ? ',plataforma_juego' : ",'ganamos_online' AS plataforma_juego")
-                    . (tiene_col_clientes($pdo, 'cobro_modelo') ? ',cobro_modelo,comision_pct' : ",'sin_configurar' AS cobro_modelo,2 AS comision_pct")
+                    . (tiene_col_clientes($pdo, 'cobro_modelo') ? ',cobro_modelo,comision_pct' : ",'sin_configurar' AS cobro_modelo,1 AS comision_pct")
                     . (tiene_col_clientes($pdo, 'creditos_ars') ? ',creditos_ars' : ',0 AS creditos_ars')
                     . (tiene_col_clientes($pdo, 'crm_con_ia') ? ',crm_con_ia' : '')
                     . (tiene_col_clientes($pdo, 'recarga_auto') ? ',recarga_auto' : '') . '
@@ -508,7 +508,7 @@ switch ($accion) {
                 $iaKey, $botKey,
                 $in['notas'] ?? null,
                 'trial', date('Y-m-d', strtotime('+14 days')),
-                $modeloCobro, 2.00,
+                $modeloCobro, 1.00,
             ]));
             $idNuevo = (int)$pdo->lastInsertId();
             $pdo->prepare('INSERT INTO clientes_rutas_path (dominio,ruta_slug,cliente_id) VALUES (?,?,?)')
@@ -1099,7 +1099,7 @@ switch ($accion) {
             $cli = $qCli->fetch();
             if (!$cli) { $pdo->rollBack(); salida(['ok'=>false,'error'=>'cliente no existe'],404); }
             // Al cambiar/guardar el modo, la facturación se deriva del paquete.
-            // Si comienza el 2%, el corte empieza ahora para no cobrar cargas pasadas.
+            // Si comienza la comisión por transacción, el corte empieza ahora para no cobrar cargas pasadas.
             if (array_key_exists('crm_con_ia', $in) || array_key_exists('recarga_auto', $in)) {
                 if (!tiene_col_clientes($pdo, 'cobro_modelo') || !tiene_col_clientes($pdo, 'comision_pct')) {
                     $pdo->rollBack();
@@ -1110,7 +1110,7 @@ switch ($accion) {
                 $modeloNuevo = cobro_modelo_paquete((string)($cli['producto'] ?? 'crm'), $iaNuevo, $autoNuevo);
                 $modeloViejo = (string)($cli['cobro_modelo'] ?? 'suscripcion');
                 $campos['cobro_modelo'] = $modeloNuevo;
-                $campos['comision_pct'] = 2.00;
+                $campos['comision_pct'] = 1.00;
                 $trialVigente = (string)($cli['suscripcion_estado'] ?? '') === 'trial'
                     && !empty($cli['trial_hasta']) && (string)$cli['trial_hasta'] >= date('Y-m-d');
                 if ($trialVigente) {

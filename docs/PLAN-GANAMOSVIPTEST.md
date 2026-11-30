@@ -116,6 +116,8 @@ fase.
 ### Checklist
 
 - [x] Definir tenant y base propios (`ganamosviptest` / `gp_ganamosviptest`).
+- [x] Alinear el valor predeterminado del paquete automatizado a 1% por carga;
+  las tasas guardadas por cliente existente se conservan.
 - [x] Añadir plataforma explícita por cliente; clientes actuales conservan
   Ganamos Online por defecto.
 - [x] Mostrar la plataforma en el panel de administración.

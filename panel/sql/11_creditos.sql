@@ -3,7 +3,7 @@
 --
 -- El modelo con el que se vende el servicio (decision del dueño, 29/09/2026):
 -- el cajero carga creditos en pesos transfiriendo USDT, y de ese saldo se le
--- descuenta un 2% de cada carga que procesa con nuestro sistema.
+-- descuenta un 1% de cada carga que procesa con nuestro sistema.
 --
 -- NO REEMPLAZA a la suscripcion por dia de la migracion 04: convive. Un
 -- cliente esta en UNO de los dos modelos segun `cobro_modelo`, y el default es
@@ -21,10 +21,10 @@ USE goldpaw_control;
 
 ALTER TABLE clientes
   ADD COLUMN IF NOT EXISTS cobro_modelo ENUM('suscripcion','transaccion') NOT NULL DEFAULT 'suscripcion'
-    COMMENT 'suscripcion = el cron por dia de la migracion 04. transaccion = 2% por carga.',
+    COMMENT 'suscripcion = el cron por dia de la migracion 04. transaccion = 1% por carga.',
   ADD COLUMN IF NOT EXISTS creditos_ars DECIMAL(14,2) NOT NULL DEFAULT 0.00
     COMMENT 'Creditos prepagos en PESOS. Baja con cada carga que procesa.',
-  ADD COLUMN IF NOT EXISTS comision_pct DECIMAL(5,2) NOT NULL DEFAULT 2.00
+  ADD COLUMN IF NOT EXISTS comision_pct DECIMAL(5,2) NOT NULL DEFAULT 1.00
     COMMENT 'Que porcentaje de cada carga se le cobra. Por-cliente para permitir excepciones.',
   ADD COLUMN IF NOT EXISTS aviso_umbral_ars DECIMAL(14,2) NOT NULL DEFAULT 10000.00
     COMMENT 'Debajo de esto se le avisa que se esta quedando sin creditos. 0 = no avisar.',
