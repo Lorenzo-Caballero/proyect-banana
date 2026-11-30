@@ -142,6 +142,9 @@ fase.
   el CRM, con el token y la sesión cifrados del tenant.
 - [x] Agregar alta puntual mediante el endpoint documentado /api/player/register,
   vinculada al agente del tenant; el CRM devuelve el ID, sin fingir un padrón.
+- [x] Conectar cargas y retiros documentados por ID, con confirmación explícita
+  y referencia única conservada cuando el resultado no se confirma. Aún no se
+  enviaron movimientos reales ni se validó con fichas de prueba.
 - [ ] Búsqueda por nombre/listado: el PDF no documenta esa operación. El filtro
   visto en el panel usa `/api/backoffice/v1/users`, pero falta una autenticación
   servidor a servidor confirmada para integrarlo. El CRM no muestra esa opción.

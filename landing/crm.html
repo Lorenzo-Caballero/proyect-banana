@@ -3843,6 +3843,18 @@
           <button class="cb-btn" id="gnVipCreateBtn" type="button" disabled>Crear usuario</button>
         </div>
         <div id="gnVipCreateState" class="cfg-hint" role="status" aria-live="polite" style="margin-top:10px"></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+        <b style="font-size:15px">Cargar o retirar fichas</b>
+        <p class="cfg-hint" style="margin:7px 0 12px">Usa el ID de jugador de arriba. Cada movimiento lleva una referencia única; si la respuesta queda incierta, verificá el historial antes de iniciar otra operación.</p>
+        <div style="display:flex;gap:9px;align-items:end;flex-wrap:wrap">
+          <label class="cb-flabel" style="margin:0">Operación<br><select class="cb-input" id="gnVipTxnType" style="width:150px"><option value="deposito">Cargar</option><option value="retiro">Retirar</option></select></label>
+          <label class="cb-flabel" style="margin:0">Monto<br><input class="cb-input" id="gnVipTxnAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" style="width:150px"></label>
+          <button class="cb-btn" id="gnVipTxnBtn" type="button" disabled>Confirmar operación</button>
+        </div>
+        <div class="cfg-hint" style="margin-top:8px">Referencia única: <code id="gnVipTxnRef">Se genera al confirmar</code>
+          <button class="cb-btn" id="gnVipTxnClearRef" type="button" style="display:none;margin-left:8px">Limpiar tras verificar</button>
+        </div>
+        <div id="gnVipTxnState" class="cfg-hint" role="status" aria-live="polite" style="margin-top:8px"></div>
       </div>
     </div>
     <div id="gnPlatformUnknown" class="cfg-hint" role="status" style="display:none;margin:16px;padding:14px;border:1px solid var(--line);border-radius:12px">
@@ -9900,6 +9912,7 @@ async function credTabla(cual){
       $("#gnVipProbar").disabled = !gnVipSecretStoreReady;
       $("#gnVipUserLookupBtn").disabled = !(d.vip_verificado && gnVipKeyCargada && gnVipSecretStoreReady);
       $("#gnVipCreateBtn").disabled = !(d.vip_verificado && gnVipKeyCargada && gnVipSecretStoreReady);
+      $("#gnVipTxnBtn").disabled = !(d.vip_verificado && gnVipKeyCargada && gnVipSecretStoreReady);
       if(!(d.vip_verificado && gnVipKeyCargada)){
         $("#gnVipUserLookupState").textContent = "El administrador debe guardar el token y validar la sesión VIP en Configuración.";
       } else {
@@ -10018,6 +10031,71 @@ async function credTabla(cual){
       estado.textContent = "Creado: " + d.username + " · ID " + d.player_id + ". Guardá este ID; podés consultarlo arriba.";
     }catch(e){ estado.textContent = e.message || "No se pudo crear el usuario."; }
     finally{ btn.disabled = !(gnVipKeyCargada && gnCargada && gnVipSecretStoreReady); btn.textContent = label; }
+  });
+  $("#gnVipTxnBtn").addEventListener("click", async ()=>{
+    const playerId = $("#gnVipUserLookupId").value.trim();
+    const tipo = $("#gnVipTxnType").value;
+    const rawMonto = $("#gnVipTxnAmount").value.trim();
+    const estado = $("#gnVipTxnState");
+    estado.textContent = "";
+    if(!/^\d{1,20}$/.test(playerId) || Number(playerId) <= 0){
+      estado.textContent = "Ingresá el ID del jugador antes de operar."; return;
+    }
+    if(!/^(?:0|[1-9]\d{0,11})(?:[.,]\d{1,2})?$/.test(rawMonto) || Number(rawMonto.replace(",", ".")) <= 0){
+      estado.textContent = "Ingresá un monto positivo con hasta dos decimales."; return;
+    }
+    const monto = rawMonto.replace(",", ".");
+    let pending = null;
+    try{ pending = JSON.parse(sessionStorage.getItem("gpVipTxnIntent") || "null"); }catch(e){}
+    let reference = pending && pending.reference || "";
+    if(pending && (String(pending.player_id) !== playerId || pending.tipo !== tipo || String(pending.monto) !== monto)){
+      estado.textContent = "Hay una operación anterior sin resultado confirmado. Repetí exactamente sus datos o verificá el historial y limpiá su referencia.";
+      return;
+    }
+    if(!reference){
+      reference = "crm-" + Date.now() + "-" + Math.random().toString(36).slice(2,10);
+      pending = {reference, player_id:playerId, tipo, monto};
+      try{ sessionStorage.setItem("gpVipTxnIntent", JSON.stringify(pending)); }catch(e){}
+      $("#gnVipTxnClearRef").style.display = "";
+    }
+    $("#gnVipTxnRef").textContent = reference;
+    const tipoTexto = tipo === "deposito" ? "cargar" : "retirar";
+    if(!confirm("Vas a " + tipoTexto + " " + monto + " fichas al jugador #" + playerId + ". Referencia única: " + reference + ". ¿Confirmar?")) return;
+    const btn = $("#gnVipTxnBtn"), label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Procesando…";
+    try{
+      const d = await jpost({accion:"operar_fichas_vip", player_id:playerId, tipo, monto, referencia:reference}, API_INTEG);
+      if(!d || !d.ok) throw new Error((d && d.error) || "El resultado no quedó confirmado.");
+      try{ sessionStorage.removeItem("gpVipTxnIntent"); }catch(e){}
+      $("#gnVipTxnClearRef").style.display = "none";
+      $("#gnVipTxnRef").textContent = "Se genera una nueva para el próximo movimiento";
+      estado.textContent = (tipo === "deposito" ? "Carga" : "Retiro") + " confirmado · " + monto + " fichas · saldo nuevo: " + (d.nuevo_saldo ?? "sin dato") + " · ref. " + d.referencia;
+      $("#gnVipTxnAmount").value = "";
+      $("#gnVipUserLookupBtn").click();
+    }catch(e){
+      estado.textContent = (e.message || "Resultado incierto.") + " Conservé la misma referencia para que no dupliques el movimiento al reintentar.";
+    }finally{
+      btn.disabled = !(gnVipKeyCargada && gnCargada && gnVipSecretStoreReady);
+      btn.textContent = label;
+    }
+  });
+  try{
+    const pending = JSON.parse(sessionStorage.getItem("gpVipTxnIntent") || "null");
+    if(pending && pending.reference){
+      $("#gnVipTxnRef").textContent = pending.reference;
+      $("#gnVipTxnType").value = pending.tipo;
+      $("#gnVipTxnAmount").value = pending.monto;
+      $("#gnVipUserLookupId").value = pending.player_id;
+      $("#gnVipTxnClearRef").style.display = "";
+      $("#gnVipTxnState").textContent = "Hay una operación pendiente de confirmar. Repetí exactamente los datos para reutilizar la misma referencia o revisá el historial.";
+    }
+  }catch(e){}
+  $("#gnVipTxnClearRef").addEventListener("click", ()=>{
+    if(!confirm("Limpiá esta referencia solo después de revisar GanamosVIP y confirmar que el movimiento previo no se aplicó. ¿Ya lo verificaste?")) return;
+    try{ sessionStorage.removeItem("gpVipTxnIntent"); }catch(e){}
+    $("#gnVipTxnClearRef").style.display = "none";
+    $("#gnVipTxnRef").textContent = "Se genera al confirmar";
+    $("#gnVipTxnState").textContent = "Referencia anterior limpiada por el operador tras verificar el historial.";
   });
 
   /* ================== AVISOS PRIORITARIOS (arriba de todo) ==================

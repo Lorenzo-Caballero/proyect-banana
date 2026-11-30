@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $body = json_decode(file_get_contents('php://input'), true) ?: [];
     // La consulta VIP es de solo lectura y sirve al cajero; guardar secretos y
     // validar el agente continúan reservados al administrador del CRM.
-    if (!in_array((string)($body['accion'] ?? ''), ['consultar_jugador_vip', 'crear_jugador_vip'], true)) {
+    if (!in_array((string)($body['accion'] ?? ''), ['consultar_jugador_vip', 'crear_jugador_vip', 'operar_fichas_vip'], true)) {
         $operador = exigir_admin();
     }
 }
@@ -315,6 +315,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $e) {
             error_log('crm_integracion crear_jugador_vip: ' . $e->getMessage());
             salir(['ok' => false, 'error' => 'No se pudo confirmar la creación en GanamosVIP. Revisá el panel antes de reintentar.'], 502);
+        }
+    }
+
+    if ($accion === 'operar_fichas_vip') {
+        if ($plataforma !== 'ganamos_vip') {
+            salir(['ok' => false, 'error' => 'Esta operación es exclusiva de GanamosVIP.'], 409);
+        }
+        if (!$tieneVipCols || !$vipSecretStoreReady || !$vipKeyCargada || !$vipVerificado) {
+            salir(['ok' => false, 'error' => 'Primero guardá el token VIP y validá la sesión del agente.'], 409);
+        }
+        $playerId = filter_var($body['player_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $tipo = (string)($body['tipo'] ?? '');
+        $rawAmount = trim((string)($body['monto'] ?? ''));
+        $reference = trim((string)($body['referencia'] ?? ''));
+        if ($playerId === false || !in_array($tipo, ['deposito', 'retiro'], true)) {
+            salir(['ok' => false, 'error' => 'Elegí un jugador válido y una operación válida.'], 422);
+        }
+        if (!preg_match('/^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,2})?$/', $rawAmount) || (float)$rawAmount <= 0) {
+            salir(['ok' => false, 'error' => 'Ingresá un monto positivo con hasta dos decimales.'], 422);
+        }
+        if (!preg_match('/^[A-Za-z0-9._:-]{12,100}$/', $reference)) {
+            salir(['ok' => false, 'error' => 'Falta una referencia única válida.'], 422);
+        }
+        try {
+            require_once __DIR__ . '/ganamosvip_api.php';
+            $apiKey = ganamosvip_secret_decrypt((string)$cliente['agente_api_key_enc'], (int)$cliente['id'], 'api_key');
+            $sesionVip = ganamosvip_secret_decrypt((string)$cliente['agente_api_session_enc'], (int)$cliente['id'], 'agent_session');
+            $respuesta = ganamosvip_operar_fichas($tipo, (int)$playerId, (float)$rawAmount, $reference, $apiKey, $sesionVip);
+            salir(['ok' => true, 'player_id' => (int)$playerId, 'tipo' => $tipo,
+                'monto' => $rawAmount, 'referencia' => $reference,
+                'nuevo_saldo' => $respuesta['nuevo_saldo'] ?? $respuesta['new_balance'] ?? null]);
+        } catch (GanamosVipApiException $e) {
+            salir(['ok' => false, 'resultado_ambiguo' => true,
+                'error' => $e->getMessage() . ' Referencia: ' . $reference], 502);
+        } catch (Throwable $e) {
+            error_log('crm_integracion operar_fichas_vip: ' . $e->getMessage());
+            salir(['ok' => false, 'resultado_ambiguo' => true,
+                'error' => 'No se pudo confirmar el resultado. Revisá el historial en GanamosVIP antes de reintentar. Referencia: ' . $reference], 502);
         }
     }
 

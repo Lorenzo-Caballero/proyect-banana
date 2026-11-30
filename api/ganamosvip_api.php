@@ -165,6 +165,32 @@ function ganamosvip_historial(int $playerId, string $apiKey, string $sessionCook
     return ganamosvip_http('GET', '/api/fichas/historial/' . $playerId, null, $apiKey, $sessionCookie)['data'];
 }
 
+/** Operación financiera documentada; exige referencia/motivo único del CRM. */
+function ganamosvip_operar_fichas(string $tipo, int $playerId, float $amount, string $reference,
+    string $apiKey, string $sessionCookie): array
+{
+    if ($playerId <= 0 || !in_array($tipo, ['deposito', 'retiro'], true) || !is_finite($amount) || $amount <= 0) {
+        throw new GanamosVipApiException('Datos inválidos para la operación VIP.');
+    }
+    if (!preg_match('/^[A-Za-z0-9._:-]{12,100}$/', $reference)) {
+        throw new GanamosVipApiException('La referencia de operación no es válida.');
+    }
+    if ($tipo === 'deposito') {
+        $path = '/api/fichas/cargar';
+        $payload = ['usuario_id' => (string)$playerId, 'monto' => $amount,
+            'referencia' => $reference, 'origen' => 'crm'];
+    } else {
+        $path = '/api/fichas/retirar';
+        $payload = ['usuario_id' => (string)$playerId, 'monto' => $amount,
+            'motivo' => $reference];
+    }
+    $data = ganamosvip_http('POST', $path, $payload, $apiKey, $sessionCookie)['data'];
+    if (strtolower((string)($data['status'] ?? '')) !== 'success') {
+        throw new GanamosVipApiException('GanamosVIP no confirmó el resultado. Revisá el historial antes de reintentar.');
+    }
+    return $data;
+}
+
 /** Registro oficial: inserta un único jugador y requiere sesión agente + API key. */
 function ganamosvip_registrar_jugador(int $agentId, string $username, string $password,
     string $apiKey, string $sessionCookie): array
