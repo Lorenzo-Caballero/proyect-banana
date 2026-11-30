@@ -78,6 +78,10 @@ fase.
   /api/backoffice/v1/users` y respondió `200` con `count: 0` e `items: []`.
   Esto prueba qué consulta usa la interfaz, pero no autoriza al CRM a usar la
   sesión web del agente como API ni documenta el formato/permiso de ese endpoint.
+- Repetí una lectura sin credenciales del mismo path en el host que el panel
+  indica para tokens (`https://ganamosvip-api.net`): respondió `404` con TLS
+  válido. El endpoint administrativo del panel no está expuesto en el host de
+  Bot API documentado. No hice búsquedas masivas de rutas.
 - No se envió ninguna creación de usuario desde el panel y no se creó ningún
   jugador durante esta revisión.
 - El panel indica que los tokens deben enviarse a `ganamosvip-api.net`. Ese host
@@ -130,8 +134,9 @@ fase.
 - [ ] Validar sesión y una consulta protegida con el token emitido por el panel.
 - [ ] Integrar el alta VIP con la tabla de usuarios y el flujo de registro CRM.
 - [ ] Definir cómo consultar/listar jugadores: el PDF no documenta el endpoint;
-  el panel sí muestra un GET administrativo `/api/backoffice/v1/users`, pero
-  todavía falta validar el mecanismo autorizado que lo conecte al CRM.
+  el panel muestra un GET administrativo `/api/backoffice/v1/users`, pero el
+  host Bot API indicado devuelve 404 para esa ruta. Falta que el proveedor
+  confirme una ruta de listado compatible con el token/API oficial.
 - [ ] Implementar y validar sincronización de saldos e historial tenant.
 - [ ] Confirmar vía oficial la inclusión del globo de chat en la página VIP.
 - [ ] Pruebas end-to-end sin dinero; alta de usuario solo tras confirmación en
@@ -142,11 +147,10 @@ fase.
 Se añadieron localmente las migraciones 18 y 19, el selector de plataforma del
 panel, la barrera del aprovisionador, la configuración VIP del CRM y el
 adaptador para los endpoints documentados. La API key, la contraseña VIP y la
-cookie se cifran con AES-256-GCM bajo `CRM_SECRET_ENCRYPTION_KEY`. La
-comprobación de configuración del VPS encontró que `JWT_SECRET` está ausente,
-así que se requiere generar y configurar una clave maestra dedicada antes de
-guardar secretos. Esa clave debe mantenerse estable: si se cambia, los secretos
-dejan de poder descifrarse y hay que guardarlos otra vez. Los archivos del proyecto ya tenían cambios sin commit;
+cookie se cifran con AES-256-GCM bajo `CRM_SECRET_ENCRYPTION_KEY`. La clave
+maestra dedicada ya está configurada en el VPS y debe mantenerse estable: si se
+cambia, los secretos dejan de poder descifrarse y hay que guardarlos otra vez.
+Los archivos del proyecto ya tenían cambios sin commit;
 estas modificaciones se aplicaron encima y no se limpió ni revirtió ningún
 archivo preexistente.
 
@@ -162,6 +166,13 @@ no se hicieron cargas ni retiros. Siguen pendientes la sincronización oficial
 de jugadores, enlazar altas a la tabla/landing, y confirmar el chat/widget. Por
 eso el entorno todavía no puede considerarse funcional de punta a punta ni
 desplegarse como reemplazo.
+
+Hasta completar el adaptador, el tenant VIP debe permanecer en validación. No
+se deben ofrecer como operativos en ese entorno el padrón/saldos, las altas
+automáticas, depósitos/retiros, historial real ni chat contextual de jugador.
+El aprovisionador ya detiene los workers de Ganamos Online para VIP; esa guarda
+no equivale a una integración VIP ni a un bloqueo backend general de todas las
+acciones del CRM.
 
 El token no se incluye en este documento ni en el repositorio. No se leyó ni
 se imprimió desde el navegador; deberá introducirse en el formulario del tenant
