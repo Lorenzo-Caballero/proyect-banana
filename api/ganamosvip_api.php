@@ -12,14 +12,13 @@ final class GanamosVipApiException extends RuntimeException {}
 
 function ganamosvip_master_key(): string
 {
-    // Separa el cifrado de credenciales de cliente de las claves de sesión/JWT.
-    // No usar una constante incluida en el repo ni fallar hacia un secreto débil.
-    $master = cfg('CRM_SECRET_ENCRYPTION_KEY');
-    if ($master === '') {
-        throw new GanamosVipApiException('Falta configurar CRM_SECRET_ENCRYPTION_KEY para proteger las credenciales VIP.');
-    }
-    if (strlen($master) < 32) {
-        throw new GanamosVipApiException('CRM_SECRET_ENCRYPTION_KEY debe tener al menos 32 caracteres aleatorios.');
+    // Reutiliza la clave maestra persistente que el deploy prepara fuera del
+    // repo. `cfg()` no carga archivos de claves: usarlo aquí dejaba VIP sin
+    // cifrado aunque /etc/goldpaw/cripto.key existiera y tuviera permisos.
+    require_once __DIR__ . '/cripto.php';
+    $master = cripto_llave();
+    if (!is_string($master) || strlen($master) !== 32) {
+        throw new GanamosVipApiException('Falta una clave maestra legible en /etc/goldpaw/cripto.key para proteger las credenciales VIP.');
     }
     return $master;
 }

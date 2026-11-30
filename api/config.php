@@ -18,7 +18,7 @@
  *   BOT_API_KEY                            identica al API_KEY del .env del bot
  *   ADMIN_PASS                             entrada a admin_usuarios.php
  *   JWT_SECRET                             firma del login propio (auth.php)
- *   CRM_SECRET_ENCRYPTION_KEY              cifrado de tokens y sesiones por tenant
+ *   /etc/goldpaw/cripto.key                cifrado de tokens y sesiones por tenant
  *   COHERE_API_KEY                         fallback historico del chatbot
  *   OPENAI_API_KEY                         activa GPT-5.4 mini como chatbot
  *   OPENAI_CHAT_MODEL                      opcional: otro modelo GPT

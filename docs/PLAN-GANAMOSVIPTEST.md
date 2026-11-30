@@ -106,11 +106,10 @@ fase.
 - Aún no se aplicaron migraciones en el VPS ni se publicó la rama candidata.
   Antes de una publicación se debe desplegar mediante una lista explícita de
   archivos y backup, nunca con `git pull` en el árbol de producción modificado.
-- Se instaló una clave maestra aleatoria dedicada `CRM_SECRET_ENCRYPTION_KEY`
-  en el archivo local del VPS, con permisos `0600` y una copia previa. No se
-  imprimió ni se guardó en el repo. La migración 19 y el código usan esta clave
-  independiente de `JWT_SECRET`. Al desplegar el conector y aplicar la
-  migración, quedará habilitado el cifrado por tenant.
+- Existe en producción `/etc/goldpaw/cripto.key`, con permisos `0640`, dueño
+  root y grupo `www-data`. La clave no se imprimió ni se guardó en el repo.
+  El adaptador VIP debe leer el mismo archivo persistente que el cifrado del
+  colector y derivar una clave con contexto VIP independiente de `JWT_SECRET`.
 
 ## Estado
 
@@ -133,8 +132,9 @@ fase.
   redirecciones ni desactivar validación de certificados.
 - [x] Mantener el formulario Online oculto en el CRM VIP.
 - [ ] Aplicar migración y desplegar los cambios.
-- [x] Configurar `CRM_SECRET_ENCRYPTION_KEY` en producción (64 caracteres
-  hexadecimales aleatorios, fuera del repositorio); no se reutilizó `JWT_SECRET`.
+- [x] Confirmar la clave maestra persistente `/etc/goldpaw/cripto.key` en
+  producción (32 bytes aleatorios codificados en base64, fuera del repo).
+  El cifrado VIP deriva su propia clave contextual y no reutiliza `JWT_SECRET`.
 - [ ] Crear el tenant y su operador CRM aislado.
 - [ ] Validar sesión y una consulta protegida con el token emitido por el panel.
 - [ ] Integrar el alta VIP con la tabla de usuarios y el flujo de registro CRM.
@@ -158,8 +158,8 @@ fase.
 Se añadieron localmente las migraciones 18 y 19, el selector de plataforma del
 panel, la barrera del aprovisionador, la configuración VIP del CRM y el
 adaptador para los endpoints documentados. La API key, la contraseña VIP y la
-cookie se cifran con AES-256-GCM bajo `CRM_SECRET_ENCRYPTION_KEY`. La clave
-maestra dedicada ya está configurada en el VPS y debe mantenerse estable: si se
+cookie se cifran con AES-256-GCM bajo una derivación contextual de
+`/etc/goldpaw/cripto.key`. La clave maestra debe mantenerse estable: si se
 cambia, los secretos dejan de poder descifrarse y hay que guardarlos otra vez.
 Los archivos del proyecto ya tenían cambios sin commit;
 estas modificaciones se aplicaron encima y no se limpió ni revirtió ningún
@@ -167,9 +167,9 @@ archivo preexistente.
 
 **Aún no se creó ni desplegó `GanamosViptest`.** La rama `codex/ganamosviptest`
 ya contiene la reconciliación local de código, los cambios del VPS seleccionados
-y el esqueleto de plataforma/secretos VIP. La clave maestra de producción quedó
-preparada con respaldo y permisos `0600`, pero aún no se aplicaron migraciones
-ni se desplegó el código. La lista del panel se verificó en el
+y el esqueleto de plataforma/secretos VIP. La clave maestra de producción está
+en `/etc/goldpaw/cripto.key` con permisos `0640` y es legible por PHP-FPM; aún
+no se aplicaron migraciones ni se desplegó el código. La lista del panel se verificó en el
 navegador y está vacía (`count: 0`), pero ese endpoint requiere autorización web
 no documentada; no se copiarán cookies del navegador al CRM. No se probó la API
 con el token (en la captura aparece enmascarado), no se creó ningún jugador y
