@@ -43,7 +43,15 @@ require __DIR__ . '/crm_auth.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $operador = exigir_operador();
-if ($_SERVER['REQUEST_METHOD'] === 'POST') { $operador = exigir_admin(); }
+$body = [];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $body = json_decode(file_get_contents('php://input'), true) ?: [];
+    // La consulta VIP es de solo lectura y sirve al cajero; guardar secretos y
+    // validar el agente continúan reservados al administrador del CRM.
+    if (!in_array((string)($body['accion'] ?? ''), ['consultar_jugador_vip', 'crear_jugador_vip'], true)) {
+        $operador = exigir_admin();
+    }
+}
 
 function salir($data, int $code = 200): void
 {
@@ -137,7 +145,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['accion'] ?? '') === 'estado'
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $body   = json_decode(file_get_contents('php://input'), true) ?: [];
     $accion = (string)($body['accion'] ?? '');
 
     if ($accion === 'guardar_vip') {
@@ -266,6 +273,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $e) {
             error_log('crm_integracion consultar_jugador_vip: ' . $e->getMessage());
             salir(['ok' => false, 'error' => 'No se pudo consultar ese jugador en GanamosVIP.'], 502);
+        }
+    }
+
+    // El endpoint oficial permite altas vinculadas al agente autenticado. El
+    // ID queda a cargo del operador para sus consultas posteriores; no se
+    // inventa un padrón local incompleto ni se reutiliza la tabla Online.
+    if ($accion === 'crear_jugador_vip') {
+        if ($plataforma !== 'ganamos_vip') {
+            salir(['ok' => false, 'error' => 'Esta alta es exclusiva de GanamosVIP.'], 409);
+        }
+        if (!$tieneVipCols || !$vipSecretStoreReady || !$vipKeyCargada || !$vipVerificado) {
+            salir(['ok' => false, 'error' => 'Primero guardá el token VIP y validá la sesión del agente.'], 409);
+        }
+        $username = trim((string)($body['username'] ?? ''));
+        $password = (string)($body['password'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9._-]{3,50}$/', $username)) {
+            salir(['ok' => false, 'error' => 'El usuario debe tener entre 3 y 50 caracteres: letras, números, punto, guion o guion bajo.'], 422);
+        }
+        if (strlen($password) < 8 || strlen($password) > 190) {
+            salir(['ok' => false, 'error' => 'La contraseña debe tener entre 8 y 190 caracteres.'], 422);
+        }
+        try {
+            require_once __DIR__ . '/ganamosvip_api.php';
+            $apiKey = ganamosvip_secret_decrypt((string)$cliente['agente_api_key_enc'], (int)$cliente['id'], 'api_key');
+            $sesionVip = ganamosvip_secret_decrypt((string)$cliente['agente_api_session_enc'], (int)$cliente['id'], 'agent_session');
+            $respuesta = ganamosvip_registrar_jugador(
+                (int)$cliente['agente_api_agent_id'], $username, $password, $apiKey, $sesionVip
+            );
+            $playerId = (int)($respuesta['player_id'] ?? $respuesta['jugador_id'] ?? 0);
+            if ($playerId <= 0) {
+                // No reintentar una alta si el proveedor respondió sin un ID:
+                // pudo haberla creado y el resultado quedó ambiguo.
+                salir(['ok' => false, 'resultado_ambiguo' => true,
+                    'error' => 'La API respondió sin confirmar el ID. Verificá el panel antes de volver a intentar.'], 502);
+            }
+            salir(['ok' => true, 'player_id' => $playerId, 'username' => $username,
+                'aviso' => 'Usuario creado y vinculado al agente de este CRM. Guardá el ID para consultarlo luego.']);
+        } catch (GanamosVipApiException $e) {
+            salir(['ok' => false, 'error' => $e->getMessage()], 502);
+        } catch (Throwable $e) {
+            error_log('crm_integracion crear_jugador_vip: ' . $e->getMessage());
+            salir(['ok' => false, 'error' => 'No se pudo confirmar la creación en GanamosVIP. Revisá el panel antes de reintentar.'], 502);
         }
     }
 

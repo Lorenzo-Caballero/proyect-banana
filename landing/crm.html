@@ -3823,6 +3823,28 @@
       <b>Usuarios</b>
       <span class="cap" id="usCap"></span>
     </div>
+    <div id="gnVipUserLookup" style="display:none;padding:16px">
+      <div style="max-width:760px;margin:0 auto;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)">
+        <b style="font-size:16px">Consulta puntual de GanamosVIP</b>
+        <p class="cfg-hint" style="margin:7px 0 14px">Ingresá el ID que ves en el panel de agentes. La conexión consulta saldo e historial en vivo. Este entorno todavía no tiene búsqueda por nombre ni padrón completo.</p>
+        <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
+          <label for="gnVipUserLookupId" class="cb-flabel" style="margin:0">ID del jugador</label>
+          <input class="cb-input" id="gnVipUserLookupId" inputmode="numeric" pattern="[0-9]*" maxlength="20" placeholder="ID de GanamosVIP" style="max-width:240px">
+          <button class="cb-btn" id="gnVipUserLookupBtn" type="button" disabled>Consultar</button>
+        </div>
+        <div id="gnVipUserLookupState" class="cfg-hint" role="status" aria-live="polite" style="margin-top:12px"></div>
+        <div id="gnVipUserLookupResult" style="margin-top:8px"></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+        <b style="font-size:15px">Crear usuario GanamosVIP</b>
+        <p class="cfg-hint" style="margin:7px 0 12px">Crea la cuenta en GanamosVIP y la vincula al agente de este CRM. La API no ofrece un padrón completo; guardá el ID que devuelve para volver a consultar saldo e historial.</p>
+        <div style="display:flex;gap:9px;align-items:end;flex-wrap:wrap">
+          <label class="cb-flabel" style="margin:0">Usuario<br><input class="cb-input" id="gnVipCreateUsername" maxlength="50" autocomplete="off" placeholder="usuario" style="width:190px"></label>
+          <label class="cb-flabel" style="margin:0">Contraseña<br><input class="cb-input" id="gnVipCreatePassword" type="password" maxlength="190" autocomplete="new-password" placeholder="Mínimo 8 caracteres" style="width:210px"></label>
+          <button class="cb-btn" id="gnVipCreateBtn" type="button" disabled>Crear usuario</button>
+        </div>
+        <div id="gnVipCreateState" class="cfg-hint" role="status" aria-live="polite" style="margin-top:10px"></div>
+      </div>
+    </div>
     <div class="us-cards" id="usCards"></div>
     <div class="us-filtros">
       <label class="search">
@@ -6257,17 +6279,6 @@
               <button class="cb-btn" id="gnVipGuardar" type="button">Guardar credenciales VIP</button>
               <button class="cb-btn" id="gnVipProbar" type="button">Validar agente y sesión</button>
             </div>
-            <div id="gnVipConsulta" style="display:none;margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:12px">
-              <b>Consulta puntual de jugador</b>
-              <p class="cfg-hint" style="margin:6px 0 10px">La API permite consultar por ID. La búsqueda por nombre y el listado completo no están habilitados en este CRM.</p>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                <label for="gnVipPlayerId" class="cb-flabel" style="margin:0">ID de GanamosVIP</label>
-                <input class="cb-input" id="gnVipPlayerId" inputmode="numeric" pattern="[0-9]*" maxlength="20" placeholder="ID del jugador" style="max-width:220px">
-                <button class="cb-btn" id="gnVipConsultar" type="button">Consultar saldo e historial</button>
-              </div>
-              <div id="gnVipConsultaEstado" class="cfg-hint" role="status" aria-live="polite" style="margin-top:10px"></div>
-              <div id="gnVipConsultaResultado" style="margin-top:8px"></div>
-            </div>
           </div>
           <div id="gnOnlineCampos">
           <div class="cfg-grid">
@@ -8302,6 +8313,7 @@
   let ultimoRefresco = 0;
   function refrescarAlVolver(){
     if (document.hidden) return;
+    if (gnPlataformaJuego === "ganamos_vip") return;
     const ahora = Date.now();
     if (ahora - ultimoRefresco < 1500) return;
     ultimoRefresco = ahora;
@@ -8679,7 +8691,7 @@
     // Usuarios: mismo criterio que Transacciones -- vista de
     // consulta/dashboard, sin auto-refresh. Se recarga con cada cambio de
     // filtro/orden/pagina, igual que admin.html hacia antes.
-    if(nombre==="usuarios"){
+    if(nombre==="usuarios" && gnPlataformaJuego !== "ganamos_vip"){
       cargarUsuarios();
     }
     // Finanzas: gate propio (fnVerificado), no el login general -- ver
@@ -8759,6 +8771,9 @@
 
   function navegar(vista, escribirHash){
     if(!VISTAS.includes(vista)) vista = "chats";
+    if(gnPlataformaJuego === "ganamos_vip" && !["usuarios","agentes","suscripcion","config"].includes(vista)){
+      vista = "usuarios";
+    }
     vistaActual = vista;
     mostrarVista(vista);
     /* Los preparativos que antes vivian en el click del rail van ACA, para
@@ -9810,6 +9825,31 @@ async function credTabla(cual){
   let gnCargada = null;   // null = sin datos (no admin / error); bool si se supo
   let gnVipKeyCargada = false;
   let gnVipSecretStoreReady = false;
+  let gnPlataformaJuego = "ganamos_online";
+
+  function gnAplicarModoPlataforma(){
+    const esVip = gnPlataformaJuego === "ganamos_vip";
+    const permitidas = new Set(["usuarios","agentes","suscripcion","config"]);
+    document.querySelectorAll(".rail-item[data-nav]").forEach(el=>{
+      const nav = el.getAttribute("data-nav");
+      if(esVip && !permitidas.has(nav)){
+        el.dataset.gpVipHidden = "1";
+        el.style.display = "none";
+      } else if(el.dataset.gpVipHidden){
+        el.style.removeProperty("display");
+        delete el.dataset.gpVipHidden;
+      }
+    });
+    $("#gnVipUserLookup").style.display = esVip ? "" : "none";
+    [".us-cards",".us-filtros",".us-tabla-wrap",".us-paginador"].forEach(sel=>{
+      const el = $("#viewUsuarios").querySelector(sel);
+      if(el) el.style.display = esVip ? "none" : "";
+    });
+    if(esVip) detenerPolling();
+    if(esVip && typeof vistaActual !== "undefined" && !permitidas.has(vistaActual)){
+      navegar("usuarios", false);
+    }
+  }
 
   async function gnCargar(){
     let d;
@@ -9819,6 +9859,8 @@ async function credTabla(cual){
       return;
     }
     const esVip = d.plataforma_juego === "ganamos_vip";
+    gnPlataformaJuego = esVip ? "ganamos_vip" : "ganamos_online";
+    gnAplicarModoPlataforma();
     $("#gnOnlineCampos").style.display = esVip ? "none" : "";
     $("#gnVipAviso").style.display = esVip ? "" : "none";
     $("#gnVipCampos").style.display = esVip ? "" : "none";
@@ -9842,8 +9884,13 @@ async function credTabla(cual){
         : '<b>Entorno aislado.</b> Los workers de Ganamos Online siguen pausados. Cada CRM guarda sus propios secretos cifrados. El token se enviará únicamente a <b>ganamosvip-api.net</b> cuando la API necesite autenticar una consulta. La documentación no define un endpoint de listado de jugadores.';
       $("#gnVipGuardar").disabled = !gnVipSecretStoreReady;
       $("#gnVipProbar").disabled = !gnVipSecretStoreReady;
-      $("#gnVipConsulta").style.display = d.vip_verificado && gnVipKeyCargada ? "" : "none";
-      $("#gnVipConsultar").disabled = !(d.vip_verificado && gnVipKeyCargada && gnVipSecretStoreReady);
+      $("#gnVipUserLookupBtn").disabled = !(d.vip_verificado && gnVipKeyCargada && gnVipSecretStoreReady);
+      $("#gnVipCreateBtn").disabled = !(d.vip_verificado && gnVipKeyCargada && gnVipSecretStoreReady);
+      if(!(d.vip_verificado && gnVipKeyCargada)){
+        $("#gnVipUserLookupState").textContent = "El administrador debe guardar el token y validar la sesión VIP en Configuración.";
+      } else {
+        $("#gnVipUserLookupState").textContent = "Listo para consultar. Esta acción solo lee datos.";
+      }
       return;
     }
     gnCargada = !!d.cargada;
@@ -9899,15 +9946,15 @@ async function credTabla(cual){
     gnCargar();
   });
 
-  $("#gnVipConsultar").addEventListener("click", async ()=>{
-    const rawId = $("#gnVipPlayerId").value.trim();
-    const estado = $("#gnVipConsultaEstado"), resultado = $("#gnVipConsultaResultado");
+  $("#gnVipUserLookupBtn").addEventListener("click", async ()=>{
+    const rawId = $("#gnVipUserLookupId").value.trim();
+    const estado = $("#gnVipUserLookupState"), resultado = $("#gnVipUserLookupResult");
     resultado.replaceChildren();
     if(!/^\d{1,20}$/.test(rawId) || Number(rawId) <= 0){
       estado.textContent = "Ingresá el ID numérico que muestra el panel de GanamosVIP.";
       return;
     }
-    const btn = $("#gnVipConsultar"), label = btn.textContent;
+    const btn = $("#gnVipUserLookupBtn"), label = btn.textContent;
     btn.disabled = true; btn.textContent = "Consultando…"; estado.textContent = "";
     try{
       const d = await jpost({accion:"consultar_jugador_vip", player_id:rawId}, API_INTEG);
@@ -9933,6 +9980,30 @@ async function credTabla(cual){
       estado.textContent = d.historial_limitado ? "Se muestran los 30 movimientos más recientes." : "Consulta de solo lectura completada.";
     }catch(e){ estado.textContent = e.message || "No se pudo consultar el jugador."; }
     finally{ btn.disabled = false; btn.textContent = label; }
+  });
+
+  $("#gnVipCreateBtn").addEventListener("click", async ()=>{
+    const username = $("#gnVipCreateUsername").value.trim();
+    const password = $("#gnVipCreatePassword").value;
+    const estado = $("#gnVipCreateState");
+    estado.textContent = "";
+    if(!/^[A-Za-z0-9._-]{3,50}$/.test(username)){
+      estado.textContent = "Usá entre 3 y 50 letras, números, puntos, guiones o guiones bajos."; return;
+    }
+    if(password.length < 8 || password.length > 190){
+      estado.textContent = "La contraseña debe tener entre 8 y 190 caracteres."; return;
+    }
+    if(!confirm("Se creará el usuario " + username + " en GanamosVIP, vinculado al agente de este CRM. ¿Continuar?")) return;
+    const btn = $("#gnVipCreateBtn"), label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Creando…";
+    try{
+      const d = await jpost({accion:"crear_jugador_vip", username, password}, API_INTEG);
+      if(!d || !d.ok) throw new Error((d && d.error) || "No se pudo confirmar la creación.");
+      $("#gnVipCreatePassword").value = "";
+      $("#gnVipUserLookupId").value = String(d.player_id);
+      estado.textContent = "Creado: " + d.username + " · ID " + d.player_id + ". Guardá este ID; podés consultarlo arriba.";
+    }catch(e){ estado.textContent = e.message || "No se pudo crear el usuario."; }
+    finally{ btn.disabled = !(gnVipKeyCargada && gnCargada && gnVipSecretStoreReady); btn.textContent = label; }
   });
 
   /* ================== AVISOS PRIORITARIOS (arriba de todo) ==================
@@ -17688,9 +17759,12 @@ ${cuando}.
       return;
     }
     mostrarShell();
-    cargarLista();
     pintarCreditosCrm();
-    iniciarPolling();
+    await gnCargar(); // detecta la plataforma antes de abrir la ruta guardada
+    if(gnPlataformaJuego !== "ganamos_vip"){
+      cargarLista();
+      iniciarPolling();
+    }
     aplicarRuta();
     gpAvisosRevisar();
   });
@@ -18399,9 +18473,12 @@ ${cuando}.
     }catch(err){}
 
     mostrarShell();
-    cargarLista();
     pintarCreditosCrm();
-    iniciarPolling();
+    await gnCargar(); // determina el tenant antes de iniciar lecturas Online
+    if(gnPlataformaJuego !== "ganamos_vip"){
+      cargarLista();
+      iniciarPolling();
+    }
     aplicarRuta();
     gpAvisosRevisar();
   }

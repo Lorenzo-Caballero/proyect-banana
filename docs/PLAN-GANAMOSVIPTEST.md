@@ -140,6 +140,8 @@ fase.
 - [ ] Integrar el alta VIP con la tabla de usuarios y el flujo de registro CRM.
 - [x] Agregar consulta puntual de solo lectura por ID: saldo e historial desde
   el CRM, con el token y la sesión cifrados del tenant.
+- [x] Agregar alta puntual mediante el endpoint documentado /api/player/register,
+  vinculada al agente del tenant; el CRM devuelve el ID, sin fingir un padrón.
 - [ ] Búsqueda por nombre/listado: el PDF no documenta esa operación. El filtro
   visto en el panel usa `/api/backoffice/v1/users`, pero falta una autenticación
   servidor a servidor confirmada para integrarlo. El CRM no muestra esa opción.
