@@ -78,6 +78,11 @@ fase.
   /api/backoffice/v1/users` y respondió `200` con `count: 0` e `items: []`.
   Esto prueba qué consulta usa la interfaz, pero no autoriza al CRM a usar la
   sesión web del agente como API ni documenta el formato/permiso de ese endpoint.
+- El buscador del panel ejecutó `GET
+  /api/backoffice/v1/users?offset=0&limit=25&username=…&roles[]=player&statuses[]=ACTIVE`
+  para una cuenta inexistente y no devolvió resultados. Es una consulta del
+  backoffice autenticado; la Bot API no documenta su autenticación servidor a
+  servidor.
 - Repetí una lectura sin credenciales del mismo path en el host que el panel
   indica para tokens (`https://ganamosvip-api.net`): respondió `404` con TLS
   válido. El endpoint administrativo del panel no está expuesto en el host de
@@ -133,10 +138,11 @@ fase.
 - [ ] Crear el tenant y su operador CRM aislado.
 - [ ] Validar sesión y una consulta protegida con el token emitido por el panel.
 - [ ] Integrar el alta VIP con la tabla de usuarios y el flujo de registro CRM.
-- [ ] Definir cómo consultar/listar jugadores: el PDF no documenta el endpoint;
-  el panel muestra un GET administrativo `/api/backoffice/v1/users`, pero el
-  host Bot API indicado devuelve 404 para esa ruta. Falta que el proveedor
-  confirme una ruta de listado compatible con el token/API oficial.
+- [x] Agregar consulta puntual de solo lectura por ID: saldo e historial desde
+  el CRM, con el token y la sesión cifrados del tenant.
+- [ ] Búsqueda por nombre/listado: el PDF no documenta esa operación. El filtro
+  visto en el panel usa `/api/backoffice/v1/users`, pero falta una autenticación
+  servidor a servidor confirmada para integrarlo. El CRM no muestra esa opción.
 - [ ] Implementar y validar sincronización de saldos e historial tenant.
 - [ ] Confirmar vía oficial la inclusión del globo de chat en la página VIP.
 - [ ] Pruebas end-to-end sin dinero; alta de usuario solo tras confirmación en

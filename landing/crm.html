@@ -6257,6 +6257,17 @@
               <button class="cb-btn" id="gnVipGuardar" type="button">Guardar credenciales VIP</button>
               <button class="cb-btn" id="gnVipProbar" type="button">Validar agente y sesión</button>
             </div>
+            <div id="gnVipConsulta" style="display:none;margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:12px">
+              <b>Consulta puntual de jugador</b>
+              <p class="cfg-hint" style="margin:6px 0 10px">La API permite consultar por ID. La búsqueda por nombre y el listado completo no están habilitados en este CRM.</p>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <label for="gnVipPlayerId" class="cb-flabel" style="margin:0">ID de GanamosVIP</label>
+                <input class="cb-input" id="gnVipPlayerId" inputmode="numeric" pattern="[0-9]*" maxlength="20" placeholder="ID del jugador" style="max-width:220px">
+                <button class="cb-btn" id="gnVipConsultar" type="button">Consultar saldo e historial</button>
+              </div>
+              <div id="gnVipConsultaEstado" class="cfg-hint" role="status" aria-live="polite" style="margin-top:10px"></div>
+              <div id="gnVipConsultaResultado" style="margin-top:8px"></div>
+            </div>
           </div>
           <div id="gnOnlineCampos">
           <div class="cfg-grid">
@@ -9831,6 +9842,8 @@ async function credTabla(cual){
         : '<b>Entorno aislado.</b> Los workers de Ganamos Online siguen pausados. Cada CRM guarda sus propios secretos cifrados. El token se enviará únicamente a <b>ganamosvip-api.net</b> cuando la API necesite autenticar una consulta. La documentación no define un endpoint de listado de jugadores.';
       $("#gnVipGuardar").disabled = !gnVipSecretStoreReady;
       $("#gnVipProbar").disabled = !gnVipSecretStoreReady;
+      $("#gnVipConsulta").style.display = d.vip_verificado && gnVipKeyCargada ? "" : "none";
+      $("#gnVipConsultar").disabled = !(d.vip_verificado && gnVipKeyCargada && gnVipSecretStoreReady);
       return;
     }
     gnCargada = !!d.cargada;
@@ -9884,6 +9897,42 @@ async function credTabla(cual){
     if(!d || !d.ok){ toast((d && d.error) || "No se pudo validar la sesión VIP"); return; }
     toast(d.aviso || "Agente VIP validado");
     gnCargar();
+  });
+
+  $("#gnVipConsultar").addEventListener("click", async ()=>{
+    const rawId = $("#gnVipPlayerId").value.trim();
+    const estado = $("#gnVipConsultaEstado"), resultado = $("#gnVipConsultaResultado");
+    resultado.replaceChildren();
+    if(!/^\d{1,20}$/.test(rawId) || Number(rawId) <= 0){
+      estado.textContent = "Ingresá el ID numérico que muestra el panel de GanamosVIP.";
+      return;
+    }
+    const btn = $("#gnVipConsultar"), label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Consultando…"; estado.textContent = "";
+    try{
+      const d = await jpost({accion:"consultar_jugador_vip", player_id:rawId}, API_INTEG);
+      if(!d || !d.ok) throw new Error((d && d.error) || "No se pudo consultar el jugador.");
+      const saldo = document.createElement("div");
+      saldo.style.cssText = "font-size:16px;font-weight:700;margin:8px 0";
+      saldo.textContent = "Jugador #" + d.player_id + " · Saldo actual: " + (d.saldo ?? "sin dato");
+      resultado.appendChild(saldo);
+      if(Array.isArray(d.historial) && d.historial.length){
+        const lista = document.createElement("div");
+        lista.style.cssText = "display:grid;gap:6px";
+        d.historial.forEach(m=>{
+          const fila = document.createElement("div");
+          fila.style.cssText = "padding:8px 10px;border-radius:8px;background:var(--panel2);font-size:12px";
+          fila.textContent = [m.fecha, m.tipo, m.monto == null ? "" : "monto " + m.monto, m.referencia ? "ref. " + m.referencia : ""].filter(Boolean).join(" · ");
+          lista.appendChild(fila);
+        });
+        resultado.appendChild(lista);
+      } else {
+        const vacio = document.createElement("div"); vacio.className = "cfg-hint";
+        vacio.textContent = "No hay movimientos en el historial devuelto."; resultado.appendChild(vacio);
+      }
+      estado.textContent = d.historial_limitado ? "Se muestran los 30 movimientos más recientes." : "Consulta de solo lectura completada.";
+    }catch(e){ estado.textContent = e.message || "No se pudo consultar el jugador."; }
+    finally{ btn.disabled = false; btn.textContent = label; }
   });
 
   /* ================== AVISOS PRIORITARIOS (arriba de todo) ==================

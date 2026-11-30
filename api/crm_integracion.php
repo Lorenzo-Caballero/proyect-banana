@@ -218,6 +218,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'aviso' => 'Agente verificado y sesión API guardada cifrada. El token se validará con la primera consulta protegida.']);
     }
 
+    // Consulta puntual de solo lectura. La API documentada no tiene búsqueda
+    // por nombre ni padrón: solo acepta el ID del jugador para saldo/historial.
+    // La búsqueda por username que se ve en el backoffice no se reutiliza aquí
+    // porque su autenticación no está documentada para integraciones externas.
+    if ($accion === 'consultar_jugador_vip') {
+        if ($plataforma !== 'ganamos_vip') {
+            salir(['ok' => false, 'error' => 'Esta consulta es exclusiva de GanamosVIP.'], 409);
+        }
+        if (!$tieneVipCols || !$vipSecretStoreReady || !$vipKeyCargada || !$vipVerificado) {
+            salir(['ok' => false, 'error' => 'Primero guardá el token VIP y validá la sesión del agente.'], 409);
+        }
+        $playerId = filter_var($body['player_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($playerId === false) {
+            salir(['ok' => false, 'error' => 'Ingresá un ID numérico de jugador válido.'], 422);
+        }
+        try {
+            require_once __DIR__ . '/ganamosvip_api.php';
+            $apiKey = ganamosvip_secret_decrypt((string)$cliente['agente_api_key_enc'], (int)$cliente['id'], 'api_key');
+            $sesionVip = ganamosvip_secret_decrypt((string)$cliente['agente_api_session_enc'], (int)$cliente['id'], 'agent_session');
+            $saldoResp = ganamosvip_saldo((int)$playerId, $apiKey, $sesionVip);
+            $histResp = ganamosvip_historial((int)$playerId, $apiKey, $sesionVip);
+
+            $histItems = $histResp['result'] ?? $histResp['resultado'] ?? [];
+            if (!is_array($histItems)) { $histItems = []; }
+            $histItems = array_slice($histItems, 0, 30);
+            $historial = [];
+            foreach ($histItems as $mov) {
+                if (!is_array($mov)) { continue; }
+                $historial[] = [
+                    'id' => mb_substr((string)($mov['id'] ?? ''), 0, 80),
+                    'referencia' => mb_substr((string)($mov['transfer_id'] ?? $mov['id_transferencia'] ?? ''), 0, 160),
+                    'monto' => $mov['amount'] ?? $mov['monto'] ?? null,
+                    'tipo' => mb_substr((string)($mov['type'] ?? $mov['tipo'] ?? ''), 0, 100),
+                    'fecha' => mb_substr((string)($mov['created_at'] ?? $mov['fecha'] ?? ''), 0, 80),
+                ];
+            }
+            salir([
+                'ok' => true,
+                'player_id' => (int)$playerId,
+                'saldo' => $saldoResp['balance'] ?? $saldoResp['saldo'] ?? null,
+                'historial' => $historial,
+                'historial_limitado' => count($histItems) === 30,
+            ]);
+        } catch (GanamosVipApiException $e) {
+            salir(['ok' => false, 'error' => $e->getMessage()], 502);
+        } catch (Throwable $e) {
+            error_log('crm_integracion consultar_jugador_vip: ' . $e->getMessage());
+            salir(['ok' => false, 'error' => 'No se pudo consultar ese jugador en GanamosVIP.'], 502);
+        }
+    }
+
     if ($accion === 'guardar') {
         if ($plataforma !== 'ganamos_online') {
             salir(['ok' => false, 'error' => 'La integración GanamosVIP todavía no está habilitada en este tenant. No guardé ni envié las credenciales.'], 409);
