@@ -574,6 +574,11 @@
   (function espiarRed(){
     var XHR = window.XMLHttpRequest;
     if (XHR && !XHR.__goldpaw){
+      var open = XHR.prototype.open;
+      XHR.prototype.open = function (method, url){
+        this.__gp_url = url;
+        return open.apply(this, arguments);
+      };
       var send = XHR.prototype.send;
       XHR.prototype.send = function (body){
         try {
@@ -585,6 +590,8 @@
         try {
           this.addEventListener("load", function (){
             try {
+              gpMarcarLogoutManual(this.__gp_url || this.responseURL,
+                                   this.status >= 200 && this.status < 300);
               var t = this.responseType;
               if (t !== "" && t !== "text" && t !== "json") return;
               var cuerpo = (t === "json") ? this.response : this.responseText;
@@ -612,10 +619,11 @@
            un solo punto quedan cubiertas chat, saldo, notificaciones y mensajes.
            Las de la plataforma se ignoran: son decenas por minuto y no son
            nuestro problema. */
-        var propia = "", arranque = 0;
+        var propia = "", arranque = 0, urlLlamada = "";
         try {
           var a0 = arguments[0];
           var u0 = (typeof a0 === "string") ? a0 : (a0 && a0.url) || "";
+          urlLlamada = u0;
           if (u0.indexOf("/api/") !== -1){
             propia   = u0.split("/api/")[1].split("?")[0];
             arranque = Date.now();
@@ -626,6 +634,7 @@
         var p = orig.apply(this, arguments);
         try {
           p.then(function (res){
+            gpMarcarLogoutManual(urlLlamada, res.ok);
             if (propia){
               var ms = Date.now() - arranque;
               // El 403 es el WAF de Hostinger, y es el que se disfraza de error
@@ -761,6 +770,20 @@
      logout `dePlataforma`/`visto` seguian devolviendo al jugador viejo,
      `hay` nunca bajaba y el suelte no corria NUNCA. */
   var plataformaAnon = false;
+  var GP_LOGOUT_MANUAL = "gp_logout_manual_hasta";
+  var GP_LOGOUT_VENTANA_MS = 10 * 60 * 1000;
+
+  function gpMarcarLogoutManual(url, correcto){
+    if (!correcto || !/\/api\/user\/logout(?:[/?#]|$)/i.test(String(url || ""))) return;
+    lss(GP_LOGOUT_MANUAL, String(Date.now() + GP_LOGOUT_VENTANA_MS));
+  }
+
+  function gpLogoutManualReciente(){
+    var hasta = Number(ls(GP_LOGOUT_MANUAL) || 0);
+    if (hasta > Date.now()) return true;
+    if (hasta) lsd(GP_LOGOUT_MANUAL);
+    return false;
+  }
 
   function preguntarPlataforma(forzar){
     if (consultando) return;
@@ -777,36 +800,48 @@
         headers: { "Accept": "application/json" }
       })
         .then(function (r){
-          if (r.ok) return r.json();
-          /* Un 401/403 aca ES un veredicto: el server dice "no hay sesion",
-             solo que con el status en vez de un JSON vacio. Cualquier otro
-             fallo (500, red) no afirma nada -> null. */
-          if (r.status === 401 || r.status === 403) return {};
-          return null;
+          if (r.status === 401) return { __gp_sesion: "anonima" };
+          /* 403 tambien puede ser un challenge del WAF: no confirma logout. */
+          if (!r.ok) return null;
+          return r.json().then(function (d){
+            var error = String(d && (d.error_message || d.error || d.message) || "").toLowerCase();
+            var anonimo = /unauthori[sz]ed|unauthenticated|not authenticated|no autenticad[oa]/.test(error);
+            return { __gp_sesion: anonimo ? "anonima" : "respuesta", __gp_datos: d };
+          });
         })
-        .then(function (d){
+        .then(function (estado){
+          if (!estado) return; // timeout/WAF/5xx: conservar sesion y vinculo
           // La respuesta viene envuelta ({result:{...}}, {data:{...}}); se busca
           // el nombre donde sea que este, igual que con el espia de la red.
-          var u = d ? limpiarUser(buscarUser(d, 0)) : "";
+          var d = estado.__gp_datos || {};
+          var u = limpiarUser(buscarUser(d, 0));
           if (u){
             plataformaAnon = false;
+            lsd(GP_LOGOUT_MANUAL);
             if (u !== dePlataforma){
               dePlataforma = u;
               lss("goldpaw_user", u);
               log("la plataforma dice que sos:", u);
               avisarVps("PLATAFORMA", { u: u });
             }
-          } else if (d){
+          } else if (estado.__gp_sesion === "anonima"){
             /* El server dice "sin sesion". Borrar las capas que recuerdan a la
                sesion anterior, o quienEs() las devuelve para siempre y el
                suelte de revisarSesion no corre nunca (el bug del jugador
                fantasma tras el logout). Solo con `d`: un fetch fallido no es
                un veredicto. */
+            var cambioAAnonimo = !plataformaAnon;
             log("/api/user/check contesto pero sin usuario: sesion anonima");
             plataformaAnon = true;
             dePlataforma = "";
             visto = "";
             delMenu = "";
+            // Si no había identidad local que el flujo normal pudiera soltar,
+            // desvincular solo ahora que la plataforma confirmó el logout.
+            if (cambioAAnonimo && !USUARIO) notifRegistrar();
+          } else {
+            // 2xx sin usuario ni señal explícita: cambio de formato/fallo parcial.
+            log("/api/user/check no confirmó usuario ni cierre de sesión");
           }
         })
         .catch(function (e){
@@ -3221,6 +3256,7 @@
       log("ADOPTA usuario:", quien, "(antes:", USUARIO || "(ninguno)", ")");
       avisarVps("ADOPTA", { u: quien, sel: capa, id: idDeReact() });
       plataformaAnon = false;   // volvio a entrar: el veredicto viejo ya fue
+      lsd(GP_LOGOUT_MANUAL);    // una sesión nueva invalida la marca del logout anterior
       // ¿Venia SIN loguear (anonimo)? Entonces es la MISMA persona que estaba
       // chateando y recien inicio sesion: NO se borra la charla. Perderla es el
       // bug que reporto Nahuel -- alguien que ya transfirio sin loguear y al
@@ -3288,7 +3324,7 @@
         avisarVps("SUELTA", { u: USUARIO });
         limpiarSesion();
         reiniciarCharla("suelte: la plataforma dice que no hay sesión");
-        notifRegistrar();   // lo desatamos: que no reciba los avisos del otro
+        notifRegistrar();   // solo se desata si detectamos un logout voluntario
         sinSesion = 0;
       }
     } else {
@@ -4589,9 +4625,10 @@
       modelo:     info ? info.modelo : undefined,
       version:    info ? info.version : undefined,
       permitido:  info ? !!info.permitido : true,
-      // Sin usuario Y sin sesion abierta = se fue. Distinto de "todavia no
-      // sabemos quien es", donde el server tiene que dejar el celular como esta.
-      soltar:     (!USUARIO && !ls("ig_token")) || undefined
+      // Una expiración del servidor no debe cortar la fidelización: el teléfono
+      // sigue atado al jugador para recibir avisos y volver a entrar. Solo se
+      // desvincula si el jugador usó explícitamente "Cerrar sesión".
+      soltar:     (!USUARIO && plataformaAnon && gpLogoutManualReciente()) || undefined
     };
     fetch(API_NOTIF, {
       method: "POST", headers: { "Content-Type": "application/json" },

@@ -79,8 +79,15 @@ salud_json() {
   if [ -n "${GP_SALUD_JSON:-}" ]; then printf '%s' "$GP_SALUD_JSON"; return; fi
   curl -s -m 15 -A "Mozilla/5.0" "$SALUD_URL" 2>/dev/null
 }
-# campo_num CLAVE JSON -> el numero, o vacio
-campo_num() { printf '%s' "$2" | grep -oE "\"$1\"[: ]+[0-9]+" | grep -oE '[0-9]+$' | head -1; }
+# campo_num CLAVE JSON -> el numero, o vacio. La API devuelve null cuando la
+# cola esta vacia; con set -e, un grep sin coincidencia hacia terminar el
+# vigilante antes de que pudiera registrar "no hay nada que rotar".
+campo_num() {
+  local valor
+  valor="$(printf '%s' "$2" | grep -oE "\"$1\"[[:space:]]*:[[:space:]]*[0-9]+" \
+    | grep -oE '[0-9]+$' | head -1 || true)"
+  printf '%s' "$valor"
+}
 
 # debe_rotar COLA VIEJA -> 0 si hay que rotar
 debe_rotar() {
@@ -98,6 +105,10 @@ cooldown_activo() {
 main() {
   local js cola vieja actual sig
   js="$(salud_json)"
+  if ! printf '%s' "$js" | grep -qE '"ok"[[:space:]]*:[[:space:]]*true'; then
+    log "!! el endpoint de salud no confirmo datos validos; no roto."
+    return 1
+  fi
   cola="$(campo_num altas_en_cola "$js")"
   vieja="$(campo_num mas_vieja_min "$js")"
   log "cola=${cola:-?} mas_vieja_min=${vieja:-?} (umbral ${UMBRAL_MIN})"

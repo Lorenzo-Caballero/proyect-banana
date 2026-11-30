@@ -192,14 +192,18 @@ try {
             $pend = $pdo->query(
                 "SELECT request_id, username, titular, monto, primera_vez, pago_id_unico,
                         TIMESTAMPDIFF(MINUTE, primera_vez, NOW()) AS minutos_esperando,
-                        rechazo_pedido_en
-                   FROM peticiones_carga WHERE estado = 'esperando' ORDER BY primera_vez ASC"
+                        rechazo_pedido_en, aprobar_pedido_en, bono_manual_pct
+                   FROM peticiones_carga
+                  WHERE estado IN ('esperando','revision','error')
+                    AND (estado = 'esperando' OR aprobar_pedido_en IS NOT NULL)
+                  ORDER BY primera_vez ASC"
             )->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
             $pend = $pdo->query(
                 "SELECT request_id, username, titular, monto, primera_vez, pago_id_unico,
                         TIMESTAMPDIFF(MINUTE, primera_vez, NOW()) AS minutos_esperando,
-                        NULL AS rechazo_pedido_en
+                        NULL AS rechazo_pedido_en, NULL AS aprobar_pedido_en,
+                        NULL AS bono_manual_pct
                    FROM peticiones_carga WHERE estado = 'esperando' ORDER BY primera_vez ASC"
             )->fetchAll(PDO::FETCH_ASSOC);
         }
@@ -211,6 +215,22 @@ try {
         foreach ($pend as $q) {
             $rid    = (int)$q['request_id'];
             $centavos = (string)round((float)$q['monto'] * 100);
+
+            /* Aprobación explícita de un operador. La confirma una persona en
+               el CRM después de verificar el ingreso del dinero. No requiere
+               un match automático de transferencia, y si no llega a
+               confirmarse en el panel queda en revisión en vez de reintentarse
+               a ciegas. */
+            if (!empty($q['aprobar_pedido_en'])) {
+                $datos[] = ['request_id' => $rid, 'decision' => 'aprobar',
+                            'manual' => true,
+                            'usuario' => (string)$q['username'],
+                            'monto' => (float)$q['monto'],
+                            'bono_pct' => max(0, min(100, (float)$q['bono_manual_pct'])),
+                            'confianza' => 'manual',
+                            'motivo' => 'aprobación manual solicitada desde el CRM'];
+                continue;
+            }
 
             /* UN OPERADOR PIDIO RECHAZARLA. Va PRIMERO, antes de buscarle
                transferencia: si se evaluara despues, una solicitud marcada para
@@ -408,7 +428,8 @@ try {
         $pdo->beginTransaction();
 
         $q = $pdo->prepare(
-            "SELECT * FROM peticiones_carga WHERE request_id = ? AND estado = 'esperando' FOR UPDATE"
+            "SELECT * FROM peticiones_carga
+              WHERE request_id = ? AND estado IN ('esperando','revision','error') FOR UPDATE"
         );
         $q->execute([$rid]);
         $pet = $q->fetch(PDO::FETCH_ASSOC);
@@ -425,7 +446,8 @@ try {
             /* El panel rechazo el pedido: no entro. Se suelta la transferencia
                para que pueda respaldar otra solicitud o asignarse a mano. */
             $pdo->prepare(
-                "UPDATE peticiones_carga SET estado='error', pago_id_unico=NULL, motivo=?
+                "UPDATE peticiones_carga SET estado='error', pago_id_unico=NULL,
+                        aprobar_pedido_en=NULL, motivo=?
                   WHERE request_id = ?"
             )->execute([$mensaje !== '' ? $mensaje : 'el panel rechazo la aprobacion', $rid]);
             $pdo->commit();
@@ -438,7 +460,8 @@ try {
                transferencia: soltarla podria acreditarsela a otro mientras esta
                ya se aprobo. Lo mira una persona. */
             $pdo->prepare(
-                "UPDATE peticiones_carga SET estado='revision', motivo=? WHERE request_id = ?"
+                "UPDATE peticiones_carga SET estado='revision', aprobar_pedido_en=NULL,
+                        motivo=? WHERE request_id = ?"
             )->execute([$mensaje !== '' ? $mensaje : 'no se pudo confirmar la aprobacion', $rid]);
             $pdo->commit();
             echo json_encode(['ok' => true, 'a_revision' => true]);

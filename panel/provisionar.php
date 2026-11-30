@@ -66,6 +66,27 @@ function marcar($pdo, $id, $ok, $detalle) {
     $st->execute([$ok ? 1 : 0, substr($detalle, 0, 255), $id]);
 }
 
+/** Una instalación antigua se interpreta como Ganamos Online hasta aplicar
+ * la migración 18. Nunca se infiere VIP a partir del dominio o del nombre. */
+function tiene_columna_plataforma_juego(PDO $pdo): bool {
+    try { $pdo->query('SELECT plataforma_juego FROM clientes LIMIT 0'); return true; }
+    catch (Throwable $e) { return false; }
+}
+
+/** Bloquea las sesiones y workers de Ganamos Online si un tenant está marcado
+ * como VIP. Los nombres se construyen exclusivamente desde el slug validado. */
+function detener_workers_ganamos_online(string $slug): void {
+    $slug = preg_replace('/[^a-z0-9_-]/i', '', $slug);
+    if ($slug === '') { return; }
+    // Este helper solo retira `bot-<slug>` si Docker confirma que corre
+    // sync_usuarios.py; no toca un contenedor de propósito desconocido.
+    asegurar_bot(['slug' => $slug], []);
+    foreach (['peticiones-', 'recaudador-', 'altas-', 'altas-waf-'] as $prefijo) {
+        $nombre = $prefijo . $slug;
+        shell_exec('docker rm -f ' . escapeshellarg($nombre) . ' 2>/dev/null');
+    }
+}
+
 // Migraciones LEGACY que NO hay que correr: la 01 y la 02 crean la tabla
 // `jugadores`, que la migración 07 borró y unificó en `usuarios` (ver
 // CLAUDE.md). Correrlas recrearía esquema muerto. La plantilla base ya trae
@@ -355,25 +376,13 @@ define('PANEL_CREATE_URL', 'https://' . PANEL_HOST_ELEGIDO . '/user/create-playe
    orden de prioridad; sin esto el bot se queda en el dominio elegido. */
 define('PANEL_DOMINIOS_CSV', implode(',', PANEL_DOMINIOS_PRIORIDAD));
 
-/* SLUGS QUE YA TIENEN BOT PROPIO Y NO SE APROVISIONAN.
-   `ganamoscrm` es NUESTRO propio negocio, y lo atienden desde antes del
-   multi-tenant los contenedores `ganamos-bot-creador` (altas + el colector
-   de plata) y `ganamos-bot-recaudador`. Como la fila tiene credenciales de
-   agente cargadas, la pasada 2 le levantaba ADEMÁS `bot-ganamoscrm` y
-   `altas-ganamoscrm`: dos bots más sondeando la MISMA cola de altas y
-   espejando los MISMOS usuarios, con la MISMA cuenta de agente.
-
-   El costo se midió el 16/09/2026 con el alta 336: el duplicado la tomó
-   primero, falló tres veces y la renombró dos veces antes de que el creador
-   la cerrara -- el jugador que pidió "Senaana" terminó siendo
-   `holaSenaana4493`, y tardó 100 segundos en vez de los 4 habituales. Las
-   altas 334, 335 y 337, que agarró el creador, salieron al primer intento.
-   Sumado a eso, cada duplicado es un login más con la misma cuenta (el
-   problema de las sesiones que se patean, ver CLAUDE.md).
-
-   Esto NO es una lista de excepciones que vaya a crecer: es el único slug
-   que existía antes del multi-tenant. Un cliente de verdad no tiene un
-   contenedor legacy esperándolo, así que se aprovisiona normal. */
+/* Tenant raíz excluido de bots multicliente.
+   Desde 03/11/2026 `ganamoscrm` es solo el plano raíz: no guarda credenciales
+   de Ganamos y apunta a una base vacía `gp_admin`. El dueño opera su CRM como
+   tenant normal `nahuel` en `/nahuel`, con credenciales, base y workers propios.
+   La exclusión es una defensa adicional: si alguien vuelve a cargar credenciales
+   por error en la raíz, no se crearán workers que trabajen fuera de un tenant.
+   Los clientes normales se aprovisionan con sus propios workers y bases. */
 const SLUGS_CON_BOT_PROPIO = ['ganamoscrm'];
 
 function tiene_bot_propio($slug) {
@@ -1598,9 +1607,12 @@ Si alguna esta EN USO hay que darla de alta; si son restos, "
    helpers pueden retirar workers antiguos que conservarían una clave obsoleta;
    los que sí necesitan iniciar sesión validan sus credenciales por separado. */
 
+$colPlataforma = tiene_columna_plataforma_juego($pdo)
+    ? 'plataforma_juego'
+    : "'ganamos_online' AS plataforma_juego";
 $activos = $pdo->query(
     "SELECT slug, ruta_slug, dominio, path_tenant, db_nombre, agente_usuario, agente_password, altas_propias,
-            COALESCE(producto,'crm') AS producto
+            COALESCE(producto,'crm') AS producto, $colPlataforma
        FROM clientes
       WHERE estado = 'activo'"
 )->fetchAll();
@@ -1729,6 +1741,21 @@ function guardar_estado_bot($cfg, $c, $msg) {
 }
 
 foreach ($activos as $c) {
+    $plataforma = (string)($c['plataforma_juego'] ?? 'ganamos_online');
+    if ($plataforma === 'ganamos_vip') {
+        detener_workers_ganamos_online((string)$c['slug']);
+        $msgVip = 'GanamosVIP: workers pausados hasta habilitar y validar su adaptador';
+        guardar_estado_bot($cfg, $c, $msgVip);
+        echo date('c') . " tenant {$c['slug']}: $msgVip\n";
+        continue;
+    }
+    if ($plataforma !== 'ganamos_online') {
+        detener_workers_ganamos_online((string)$c['slug']);
+        $msgDesconocida = 'plataforma desconocida: workers pausados por seguridad';
+        guardar_estado_bot($cfg, $c, $msgDesconocida);
+        echo date('c') . " tenant {$c['slug']}: $msgDesconocida\n";
+        continue;
+    }
     $msg = asegurar_bot($c, $cfg);
     if (strpos($msg, 'retirado') !== false || strpos($msg, 'requiere revisión') !== false) {
         echo date('c') . " sync redundante {$c['slug']}: $msg\n";
@@ -1785,7 +1812,7 @@ $ESPEJO_ATRASADO_MIN = 30; // el sync espeja usuarios cada pocos minutos
 $problemas = [];
 
 $todos = $pdo->query(
-    "SELECT slug, db_nombre, agente_usuario, COALESCE(producto,'crm') AS producto FROM clientes
+    "SELECT slug, db_nombre, agente_usuario, COALESCE(producto,'crm') AS producto, $colPlataforma FROM clientes
       WHERE estado = 'activo' AND db_nombre IS NOT NULL"
 )->fetchAll();
 
@@ -1793,6 +1820,10 @@ foreach ($todos as $c) {
     $db   = (string) $c['db_nombre'];
     $slug = (string) $c['slug'];
     if (!preg_match('/^[a-z0-9_]+$/i', $db)) { continue; }
+    if (($c['plataforma_juego'] ?? 'ganamos_online') === 'ganamos_vip') {
+        $problemas[] = "$slug: GanamosVIP en validación; workers de Ganamos Online detenidos";
+        continue;
+    }
 
     // 1. Cliente activo sin credenciales de agente: no puede tener bot, asi
     //    que sus altas se acumulan sin que nadie las toque.
@@ -1853,12 +1884,16 @@ foreach ($todos as $c) {
             )->fetchColumn() ?: 6);
             if ($hs > 0) {
                 $ult = $q->query(
-                    "SELECT GREATEST(
-                        COALESCE((SELECT MAX(creado_en) FROM mensajes), '2000-01-01'),
-                        COALESCE((SELECT MAX(creada_en) FROM recargas), '2000-01-01'))"
+                    "SELECT MAX(ultima_actividad) FROM (
+                        SELECT MAX(creado_en) AS ultima_actividad FROM mensajes
+                        UNION ALL
+                        SELECT MAX(creada_en) AS ultima_actividad FROM recargas
+                    ) AS actividad_reciente"
                 )->fetchColumn();
-                $horas = $ult ? (time() - strtotime((string) $ult)) / 3600 : 0;
-                if ($ult && $horas >= $hs) {
+                // Sin actividad registrada no inventar una fecha de 2000:
+                // ese centinela convertía un historial vacío en 235.000 horas.
+                $horas = $ult ? (time() - strtotime((string) $ult)) / 3600 : null;
+                if ($ult && $horas !== null && $horas >= $hs) {
                     $suyos[] = sprintf('Hace %d horas que no hay NINGUNA actividad '
                         . '(ni mensajes ni recargas). Puede que el sitio o el chat esten caidos.',
                         (int) $horas);

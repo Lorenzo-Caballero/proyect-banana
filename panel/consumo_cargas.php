@@ -47,6 +47,7 @@ try {
                 trial_hasta
            FROM clientes
           WHERE estado = 'activo' AND cobro_modelo = 'transaccion'
+            AND COALESCE(suscripcion_exenta,0) = 0
             AND db_nombre IS NOT NULL AND db_nombre <> ''
           ORDER BY id"
     )->fetchAll();

@@ -207,19 +207,22 @@ if (!defined('PC_ESPERA_MIN')) {
 
 if (!function_exists('pc_marcar_ausentes_revision')) {
     /**
-     * Una solicitud que desaparece de la bandeja abierta de Ganamos no prueba
-     * que haya sido aprobada: pudo aprobarse, rechazarse o haberse perdido la
-     * sesión del sondeador. Mantenerla en revisión evita esconderla del CRM y
-     * conserva cualquier transferencia que ya estuviera reservada hasta que
-     * una persona compruebe el historial.
+     * El llamador solo llega aquí después de una lectura válida del panel. Si
+     * una solicitud ya no está en esa lectura completa, sale de la bandeja
+     * activa y pasa al historial como "cerrada en Ganamos". No afirmamos si se
+     * aprobó o rechazó; solo reflejamos que ya no está abierta. Ante error/WAF,
+     * el worker no llama a esta función, así que no se archiva por una lectura
+     * fallida. La transferencia reclamada se conserva por seguridad.
      */
     function pc_marcar_ausentes_revision(PDO $pdo, array $vistas, int $dias): int
     {
         $dias = max(1, min(30, $dias));
         $sql = "UPDATE peticiones_carga
-                   SET estado = 'revision',
-                       motivo = 'Ya no aparece entre las solicitudes abiertas de Ganamos; verificar manualmente en el historial.'
-                 WHERE estado = 'esperando'
+                   SET estado = 'cerrada',
+                       aprobar_pedido_en = NULL,
+                       rechazo_pedido_en = NULL,
+                       motivo = 'Ya no figura abierta en Ganamos. El panel no informó si se aprobó o rechazó.'
+                 WHERE estado IN ('esperando','revision','error')
                    AND primera_vez >= DATE_SUB(NOW(), INTERVAL " . ($dias + 1) . " DAY)";
         $vistas = array_values(array_unique(array_filter(array_map('intval', $vistas), static fn($id) => $id > 0)));
         if ($vistas) {

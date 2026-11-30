@@ -46,6 +46,7 @@ $clientes = $pdo->query(
        -- --o sea con el CRM bloqueado-- a los pocos dias, tuviera los creditos
        -- que tuviera. Se escribe tolerante a que la columna no exista todavia.
        AND COALESCE(cobro_modelo, 'suscripcion') = 'suscripcion'
+       AND COALESCE(suscripcion_exenta, 0) = 0
         AND (ultimo_consumo IS NULL OR ultimo_consumo < CURDATE())"
 )->fetchAll();
 

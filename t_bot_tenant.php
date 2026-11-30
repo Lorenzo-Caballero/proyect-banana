@@ -98,7 +98,9 @@ chequear('una migracion incompleta deja el tenant sin aprovisionar',
 chequear('la resolucion de ruta toma el modo de la fila del tenant',
          str_contains($db, 'c.altas_propias') && str_contains($db, "\$GLOBALS['TENANT_ALTAS_PROPIAS']"));
 chequear('la resolucion por dominio propio tambien lee el modo del tenant',
-         str_contains($db, 'SELECT db_nombre, slug, altas_propias, agente_usuario, agente_password FROM clientes'));
+         str_contains($db, 'SELECT db_nombre, slug, altas_propias, ')
+         && str_contains($db, 'plataforma_juego FROM clientes')
+         && str_contains($db, "\$GLOBALS['TENANT_GAME_PLATFORM']"));
 chequear('la API solo exporta si el registro esta configurado, nunca credenciales',
          str_contains(file_get_contents(__DIR__ . '/api/tenant_info.php'), "'registro_configurado'")
          && !str_contains(file_get_contents(__DIR__ . '/api/tenant_info.php'), "'agente_usuario'"));

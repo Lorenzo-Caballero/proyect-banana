@@ -2755,7 +2755,73 @@
   .cs-mano{background:none;border:1px solid var(--linea,#d4d4d8);color:var(--muted);
     border-radius:8px;padding:8px 13px;font-size:12.5px;cursor:pointer}
   .cs-mano:hover{color:var(--txt);border-color:var(--muted)}
-  /* Peticiones de jugadores: las dos secciones bajo el mismo filtro. */
+  /* Bandeja e historial de peticiones. El color distingue el tipo, no el
+     resultado: verde para depósito y rojo para retiro en ambas secciones. */
+  .pt-tipo{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;
+    font-size:11px;font-weight:800;letter-spacing:.01em;white-space:nowrap}
+  .pt-tipo.dep{color:#42d392;background:rgba(46,204,113,.13);border:1px solid rgba(46,204,113,.28)}
+  .pt-tipo.ret{color:#ff8585;background:rgba(231,76,60,.13);border:1px solid rgba(231,76,60,.28)}
+  .pt-cabecera{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0 8px}
+  .pt-cabecera h3{margin:0;font-size:16px}
+  .pt-cabecera small{color:var(--muted);font-size:12px}
+  .pt-history{margin-top:24px;padding-top:20px;border-top:2px solid var(--linea,#e4e4e7)}
+  .pt-history-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0}
+  .pt-history-search{max-width:300px;flex:1}
+  .pt-history-load{display:flex;justify-content:center;padding:12px 0}
+  .pt-history-load button{min-width:170px}
+  .pt-history-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(120px,auto) minmax(150px,auto);gap:10px;
+    align-items:center;padding:11px 12px;margin:0 0 7px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+  .pt-history-main{min-width:0}
+  .pt-history-main b{display:block;overflow-wrap:anywhere}
+  .pt-history-main small,.pt-history-meta{display:block;color:var(--muted);font-size:11.5px;margin-top:3px}
+  .pt-history-state{justify-self:end;text-align:right}
+  @media(max-width:650px){.pt-history-row{grid-template-columns:1fr auto}.pt-history-state{grid-column:1/-1;justify-self:start;text-align:left}}
+  .pt-filtros-card{padding:12px 14px;margin:10px 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+  .pt-quick-ranges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .pt-quick-ranges button{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--muted);padding:7px 10px;font-size:11.5px;cursor:pointer}
+  .pt-quick-ranges button:hover,.pt-quick-ranges button.on{border-color:var(--violet);color:var(--txt);background:var(--violetSoft,rgba(153,0,204,.12))}
+  .pt-filter-fields{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:10px;align-items:end}
+  .pt-filter-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .pt-filter-field label{font-size:10.5px;font-weight:750;color:var(--muted)}
+  .pt-filter-field input{min-width:0;width:100%;height:38px}
+  .pt-filter-types{display:flex;gap:6px;flex-wrap:wrap}
+  .pt-filter-actions{display:flex;gap:7px;align-items:center;justify-content:flex-end}
+  .pt-filter-actions button{min-height:38px}
+  .pt-sec .list{border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
+  .pt-sec .comp-row,.pt-sec .ret-row{margin:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 14px;background:transparent}
+  .pt-sec .comp-row:last-of-type,.pt-sec .ret-row:last-of-type{border-bottom:0}
+  .pt-sec .comp-row:hover,.pt-sec .ret-row:hover{background:rgba(255,255,255,.035)}
+  .pt-sec .comp-row .cr-top{align-items:center}
+  .pt-table-shell{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel2);overscroll-behavior-x:contain}
+  .pt-table-head,.pt-table-main{display:grid;grid-template-columns:92px 92px minmax(132px,1.15fr) 92px 78px minmax(105px,.9fr) 88px minmax(132px,1.1fr) 68px minmax(142px,auto);gap:8px;align-items:center;min-width:1040px}
+  .pt-table-head{padding:10px 12px;background:var(--violetSoft,rgba(153,0,204,.18));color:var(--txt);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.025em}
+  .pt-unified-list{display:flex;flex-direction:column;border:0!important;border-radius:0!important;overflow:visible!important}
+  .pt-unified-list>[data-pt-row]{display:block;order:0;margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+  .pt-unified-list>[data-pt-row][hidden]{display:none!important}
+  .pt-unified-list>[data-pt-row]:last-of-type{border-bottom:0}
+  .pt-unified-list>[data-pt-row]:hover{background:rgba(255,255,255,.035)}
+  .pt-table-main{padding:10px 12px;font-size:11.5px;line-height:1.35}
+  .pt-table-cell{min-width:0;overflow-wrap:anywhere}
+  .pt-table-date{color:var(--muted);font-variant-numeric:tabular-nums}
+  .pt-table-id{color:var(--muted);font-variant-numeric:tabular-nums}
+  .pt-table-user{font-weight:750}
+  .pt-table-type{font-size:10px;padding:3px 7px}
+  .pt-table-amount{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pt-table-bonus{width:64px;min-width:0;height:30px;padding:4px 6px;text-align:center;font-size:11px}
+  .pt-table-actions{display:flex;align-items:center;gap:5px;white-space:nowrap}
+  .pt-table-actions .btn-mini-accion{padding:6px 8px;font-size:10px;min-height:29px}
+  .pt-table-detail{padding:0 12px 10px 12px;color:var(--muted);font-size:11px;line-height:1.45}
+  .pt-table-detail b{color:var(--txt)}
+  .pt-table-note{margin:2px 0 0;padding:7px 9px;border-radius:7px;background:rgba(255,255,255,.035);overflow-wrap:anywhere}
+  .pt-table-warning{margin:6px 0 0}
+  .pt-table-empty{padding:20px;text-align:center;color:var(--muted)}
+  @media(max-width:650px){.pt-table-head,.pt-table-main{min-width:1080px}.pt-table-shell{margin-right:-2px}}
+  .pt-sec-tit{display:flex;align-items:center;gap:8px;margin:8px 0 10px}
+  #retList[hidden]{display:none!important}
+  .pt-row-filter-empty{padding:18px;text-align:center;color:var(--muted)}
+  .pt-filter-types .tab{padding:8px 10px;min-height:36px}
+  @media(max-width:900px){.pt-filter-fields{grid-template-columns:repeat(2,minmax(130px,1fr))}}
+  @media(max-width:520px){.pt-filter-fields{grid-template-columns:1fr}.pt-filter-actions{justify-content:stretch}.pt-filter-actions button{flex:1}}
   /* Retención: primero una respuesta sencilla; el historial queda debajo. */
   #viewRetencion{overflow-y:auto;overflow-x:hidden}
   .reten-contenido{padding:14px 18px 22px;min-width:0}
@@ -3590,58 +3656,73 @@
       apartado que en el panel de ganamos.
     </p>
     <div class="vista-ayuda" id="ptManualAviso" role="status" style="display:none"></div>
-    <div class="subhead">
-      <div class="tabs" id="ptFiltro">
-        <button class="tab on" data-op="todos" type="button">Todos</button>
-        <button class="tab" data-op="deposito" type="button">Depósitos</button>
-        <button class="tab" data-op="retiro" type="button">Retiros</button>
+    <div class="pt-cabecera">
+      <h3>Abiertas y por resolver</h3>
+      <small id="ptAbiertasCap">Cargando solicitudes…</small>
+    </div>
+    <div class="pt-filtros-card">
+      <div class="pt-quick-ranges" id="ptRangosRapidos" aria-label="Rangos rápidos">
+        <button type="button" data-rango="recientes" class="on">Últimos 4 días</button>
+        <button type="button" data-rango="hoy">Hoy</button>
+        <button type="button" data-rango="ayer">Ayer</button>
+        <button type="button" data-rango="semana">Semana actual</button>
+        <button type="button" data-rango="mes">Mes actual</button>
+        <button type="button" data-rango="mes-pasado">Mes pasado</button>
+      </div>
+      <div class="pt-filter-fields">
+        <div class="pt-filter-field"><label for="ptFiltroId">ID</label><input id="ptFiltroId" placeholder="ID de la petición" autocomplete="off"></div>
+        <div class="pt-filter-field"><label for="ptFiltroUsuario">Nombre de usuario</label><input id="ptFiltroUsuario" placeholder="Buscar jugador" autocomplete="off"></div>
+        <div class="pt-filter-field"><label>Tipo</label><div class="tabs pt-filter-types" id="ptFiltro">
+          <button class="tab on" data-op="todos" type="button">Todos</button>
+          <button class="tab" data-op="deposito" type="button">Depósito</button>
+          <button class="tab" data-op="retiro" type="button">Retiro</button>
+        </div></div>
+        <div class="pt-filter-field"><label>Fecha</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <input id="ptFechaDesde" type="date" aria-label="Fecha desde"><input id="ptFechaHasta" type="date" aria-label="Fecha hasta">
+        </div></div>
+        <div class="pt-filter-actions" style="grid-column:1/-1">
+          <button class="cd-btn-sec" id="ptFiltroLimpiar" type="button">Limpiar</button>
+          <button class="btn-mini" id="ptFiltroAplicar" type="button">Aplicar filtro</button>
+        </div>
       </div>
     </div>
 
-    <section class="pt-sec" id="ptSecDep">
-      <h4 class="pt-sec-tit">Depósitos <span class="pt-sec-n" id="ptCap"></span></h4>
-      <p class="cfg-hint" style="margin:0 0 8px">
-        Espejo <b>en vivo</b> de las solicitudes que el jugador pide desde el botón
-        <b>Depósitos</b> dentro del juego: se refresca cada minuto contra ganamos.
-        Se aprueban solas cuando entra la transferencia y se puede probar cuál es.
-        Si deja de aparecer en la lista abierta de Ganamos, queda <b>para
-        revisión manual</b>: eso por sí solo no confirma si se aprobó o rechazó.
-        Comprobá el historial del panel antes de cerrarla.</p>
-      <div class="list" id="ptList" style="margin-top:0"></div>
+    <section class="pt-sec" id="ptSecAll">
+      <h4 class="pt-sec-tit">Solicitudes abiertas</h4>
+      <div class="ret-toolbar">
+      <button class="btn-asignar" id="btnLiberarRetiros" type="button">Liberar retiros trabados</button>
+      </div>
+      <div class="pt-table-shell" role="region" aria-label="Solicitudes abiertas" tabindex="0">
+        <div class="pt-table-head" aria-hidden="true">
+          <span>Fecha</span><span>ID</span><span>Nombre de usuario</span><span>Operación</span>
+          <span>Banco</span><span>Detalles</span><span>Cantidad</span><span>Titular de la billetera</span>
+          <span>Bono</span><span>Acción</span>
+        </div>
+        <div id="ptList" class="list pt-unified-list"><div class="nouser">Cargando…</div></div>
+      </div>
+      <div id="retList" class="list" hidden aria-hidden="true"></div>
+      <span id="ptCap" hidden></span><span id="retCap" hidden></span>
     </section>
 
-    <section class="pt-sec" id="ptSecRet">
-      <h4 class="pt-sec-tit">Retiros <span class="pt-sec-n" id="retCap"></span></h4>
-      <p class="cfg-hint" style="margin:0 0 8px">
-        Jugadores que pidieron cobrar, por las dos vías: <b>por el chat</b> (los
-        marcás acá cuando les transferís) y <b>desde el juego</b> (esos se
-        resuelven en el panel de ganamos y se cierran solos).
-        <b>Ningún retiro es automático</b>: la plata la mandás vos.
-        Los ya resueltos salen de esta lista y quedan en «Hecha».</p>
-    <div class="subhead">
-      <label class="search">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="retQ" placeholder="Buscar por usuario o id…" autocomplete="off">
-      </label>
-      <div class="tabs" id="retTabs">
-        <!-- El default es lo que FALTA resolver: esta pantalla se llama
-             "Retiros pendientes" y mostraba tambien los ya pagados, asi que
-             parecia haber siempre algo sin atender. Un retiro resuelto sale de
-             la bandeja y vive en su pestaña, igual que un chat archivado. -->
-        <button class="tab on" data-e="" title="Los que todavía necesitan que hagas algo">Por resolver</button>
-        <button class="tab" data-e="pendiente">Pendiente</button>
-        <button class="tab" data-e="procesando">Procesando</button>
-        <button class="tab" data-e="revisar">Revisar</button>
-        <button class="tab" data-e="hecha">Hecha</button>
-        <button class="tab" data-e="error">Error</button>
-        <button class="tab" data-e="cancelada">Canceladas</button>
-        <button class="tab" data-e="todas" title="El historial completo, canceladas incluidas">Todas</button>
+    <section class="pt-history" aria-labelledby="ptHistTitulo">
+      <div class="pt-cabecera" style="margin-top:0">
+        <h3 id="ptHistTitulo">Historial</h3>
+        <small id="ptHistCap">Peticiones ya resueltas</small>
       </div>
-    </div>
-    <div class="ret-toolbar">
-      <button class="btn-asignar" id="btnLiberarRetiros" type="button">Liberar retiros trabados</button>
-    </div>
-    <div class="list" id="retList" style="margin-top:0"></div>
+      <div class="vista-ayuda">Las solicitudes abiertas están arriba. Acá quedan las que ya se aprobaron, cerraron, pagaron o cancelaron.</div>
+      <div class="pt-history-toolbar">
+        <div class="tabs" id="ptHistFiltro" role="tablist" aria-label="Filtrar historial por tipo">
+          <button class="tab on" data-op="todos" type="button">Todas</button>
+          <button class="tab" data-op="deposito" type="button">Depósitos</button>
+          <button class="tab" data-op="retiro" type="button">Retiros</button>
+        </div>
+        <label class="search pt-history-search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="ptHistQ" placeholder="Buscar jugador o ID…" autocomplete="off">
+        </label>
+      </div>
+      <div id="ptHistList" class="list" style="margin-top:0"><div class="nouser">Cargando historial…</div></div>
+      <div class="pt-history-load"><button class="btn-sec" id="ptHistMas" type="button" hidden>Cargar más</button></div>
     </section>
   </div>
 
@@ -4186,8 +4267,8 @@
           <div class="v">—</div>
           <div class="sub">—</div>
         </div>
-        <div class="nv-cob-card" id="nvCardEntrega" title="Crear no es llegar: la push se entrega cuando el celular sondea. Leídas son las que el jugador efectivamente abrió.">
-          <div class="k">Lo que mandaste (30 d)</div>
+        <div class="nv-cob-card" id="nvCardEntrega" title="Confirmación del sistema: Firebase aceptó el envío directo o la app recogió el aviso. No confirma que Android lo haya mostrado. Leídas son las que la app registró como abiertas.">
+          <div class="k">Avisos confirmados (30 d)</div>
           <div class="v">—</div>
           <div class="sub">—</div>
         </div>
@@ -4293,8 +4374,8 @@
         <div class="ag-rol-toggle n-canal-toggle">
           <label class="ag-rol-opt on" data-canal="push">
             <input type="radio" name="nCanal" value="push" checked>
-            <b>Push</b>
-            <span>Notificación de Android.</span>
+            <b>Push al celular</b>
+            <span>Intenta mostrar un aviso en la app de Android.</span>
           </label>
           <label class="ag-rol-opt" data-canal="chat">
             <input type="radio" name="nCanal" value="chat">
@@ -4374,6 +4455,9 @@
                   <span id="nvPrevCuerpo" class="vacio">Así se va a leer en el celular del jugador.</span>
                 </div>
               </div>
+              <p class="ag-modal-hint" id="nvPushEntregaHint">
+                La vista previa no envía nada. El historial confirma si Firebase aceptó el envío o si la app recibió el aviso; no confirma que Android lo haya mostrado en pantalla.
+              </p>
               <div id="nvPrevChat" style="display:none">
                 <div class="nv-prev-bub vacio" id="nvPrevBub">Así se va a leer en la conversación.</div>
               </div>
@@ -4837,9 +4921,9 @@
         </div>
       </div>
 
-      <div class="cb-nota" id="rsInfo">Cargando…</div>
+    <div class="cb-nota" id="rsInfo">Cargando…</div>
 
-      <div class="cb-field">
+      <div class="cb-field" id="rsPaymentField">
         <div class="cb-field-head">
           <span class="cb-ico"><svg viewBox="0 0 24 24"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
           <div>
@@ -4847,7 +4931,7 @@
             <p class="cb-help">Se cobra en MercadoPago, en pesos, al tipo de cambio del momento.</p>
           </div>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div id="rsPaymentButtons" style="display:flex;gap:10px;flex-wrap:wrap">
           <button type="button" class="login-btn" id="rsBtnQuincena" style="width:auto;padding:11px 18px">Pagar 2 semanas</button>
           <button type="button" class="login-btn" id="rsBtnMes" style="width:auto;padding:11px 18px;background:var(--panel2);color:var(--txt)">Pagar 1 mes</button>
         </div>
@@ -6152,6 +6236,29 @@
         </div>
         <div class="cfg-card-body">
           <p class="cfg-hint" id="gnEstado">Cargando…</p>
+          <div id="gnVipAviso" class="cfg-hint" style="display:none;border:1px solid rgba(255,190,70,.4);padding:12px;border-radius:10px;background:rgba(255,190,70,.08)"></div>
+          <div id="gnVipCampos" style="display:none;margin-top:12px">
+            <div class="cfg-grid">
+              <div>
+                <label class="cb-flabel">Usuario agente VIP</label>
+                <input class="cb-input" id="gnVipUser" placeholder="usuario del panel VIP" autocomplete="off">
+              </div>
+              <div>
+                <label class="cb-flabel">Contraseña del agente</label>
+                <input class="cb-input" id="gnVipPass" type="password" placeholder="contraseña del panel VIP" autocomplete="new-password">
+              </div>
+              <div>
+                <label class="cb-flabel">Token API VIP</label>
+                <input class="cb-input" id="gnVipApiKey" type="password" placeholder="token emitido por GanamosVIP" autocomplete="new-password">
+              </div>
+            </div>
+            <p class="cfg-hint">La contraseña se usa para verificar al agente. El token API y la cookie de sesión se guardan cifrados; nunca se vuelven a mostrar. Para reemplazar el token, pegá el nuevo acá.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+              <button class="cb-btn" id="gnVipGuardar" type="button">Guardar credenciales VIP</button>
+              <button class="cb-btn" id="gnVipProbar" type="button">Validar agente y sesión</button>
+            </div>
+          </div>
+          <div id="gnOnlineCampos">
           <div class="cfg-grid">
             <div>
               <label class="cb-flabel">Usuario del panel</label>
@@ -6165,6 +6272,7 @@
           <p class="cfg-hint">La contraseña nunca vuelve a mostrarse acá. Se usa
             únicamente para que el bot entre a TU panel de ganamos y trabaje por vos.</p>
           <button class="cb-btn" id="gnGuardar" type="button" style="margin-top:12px">Guardar credenciales</button>
+          </div>
         </div>
       </div>
 
@@ -6625,8 +6733,10 @@
     </div>
     <p class="login-sub" id="saldoMsg">Cargando…</p>
     <div id="saldoInfo" style="margin-bottom:18px"></div>
-    <button type="button" class="login-btn" id="saldoBtnQuincena" style="margin-bottom:9px">Pagar 2 semanas</button>
-    <button type="button" class="login-btn" id="saldoBtnMes" style="background:var(--panel2);color:var(--txt)">Pagar 1 mes</button>
+    <div id="saldoPaymentButtons">
+      <button type="button" class="login-btn" id="saldoBtnQuincena" style="margin-bottom:9px">Pagar 2 semanas</button>
+      <button type="button" class="login-btn" id="saldoBtnMes" style="background:var(--panel2);color:var(--txt)">Pagar 1 mes</button>
+    </div>
     <div class="login-error" id="saldoError"></div>
   </div>
 </div>
@@ -6901,6 +7011,15 @@
       const r = await apiFetch(API_SUS + "?accion=estado");
       const d = await r.json();
       if(!d.ok){ info.textContent = "No se pudo consultar el estado."; return; }
+      const paymentField = pref === "saldo" ? $("#saldoPaymentButtons") : $("#rsPaymentField");
+      if(d.exenta){
+        info.innerHTML = "<div style=\"text-align:center;margin-bottom:14px\"><div style=\"font-size:20px;font-weight:800;color:var(--green2)\">Acceso indefinido</div><div style=\"color:var(--muted);font-size:12.5px\">Esta cuenta no requiere recargas ni pagos por Mercado Pago.</div></div>";
+        if(paymentField) paymentField.style.display = "none";
+        const saldoMsg = $("#saldoMsg");
+        if(pref === "saldo" && saldoMsg) saldoMsg.textContent = "Tu acceso al CRM no vence.";
+        return;
+      }
+      if(paymentField) paymentField.style.display = "";
       info.innerHTML = `<div style="text-align:center;margin-bottom:14px">
         <div style="font-size:22px;font-weight:800">$${nf.format(Math.round(d.saldo_usd))} USD</div>
         <div style="color:var(--muted);font-size:12.5px">${d.dias_restantes>0 ? d.dias_restantes+" días restantes" : "sin saldo"}</div>
@@ -8100,7 +8219,7 @@
   }
   /* navegar() y no mostrarVista(): si no, el hash queda apuntando a la vista
      anterior y el proximo F5 te devuelve alla. */
-  $("#saldoCrmBox")?.addEventListener("click", ()=>navegar("suscripcion"));
+  $("#saldoCrmBox")?.addEventListener("click", ()=>{ if($("#saldoCrmBox")?.dataset.exenta !== "1") navegar("suscripcion"); });
   $("#saldoBtnQuincena")?.addEventListener("click", ()=>pagarSuscripcion("quincena", "saldo"));
   $("#saldoBtnMes")?.addEventListener("click", ()=>pagarSuscripcion("mes", "saldo"));
   $("#rsBtnQuincena")?.addEventListener("click", ()=>pagarSuscripcion("quincena", "rs"));
@@ -8191,6 +8310,13 @@
       if (vistaActual === "chats" && st.convId
           && !$("#back").classList.contains("on")) {
         abrir(st.convId, true);
+      }
+      if (vistaActual === "peticiones" || vistaActual === "retiros") {
+        cargarPeticiones(); cargarRetiros();
+      } else if (vistaActual === "por_aprobar") {
+        cargarPorAprobar();
+      } else if (vistaActual === "cargas") {
+        cargarCargas(); actualizarContadoresCargas();
       }
       actualizarBadgeComp(); actualizarBadgeRetiros(); actualizarBadgePeticiones();
     } catch (e) { /* si algo no está listo todavía, el sondeo normal sigue */ }
@@ -8512,7 +8638,7 @@
        cargara la visible, "Retiros (3)" no aparecería hasta tocar el filtro. */
     if(nombre==="retencion") cargarRetencion();
     if(nombre==="peticiones" || nombre==="retiros"){
-      ptFiltroPoner(nombre === "retiros" ? "retiro" : "todos");
+      ptFiltroPoner("todos");
       cargarPeticiones();
       cargarRetiros();
       // Es una cola operativa y es LA PLATA: el jugador pidió un depósito dentro
@@ -8522,6 +8648,9 @@
       // vez que el worker la trajo. Era la mitad del "las peticiones aparecen
       // tarde": la otra mitad, que el worker no las leyera durante una pausa del
       // WAF, se arregló en aprobar_cargas.py (_panel_lectura_prioritaria).
+      cargarHistorialPeticiones(false);
+      // Es una cola operativa: el jugador está esperando, y el worker corre
+      // cada minuto, así que la vista se refresca sola.
       pollPeticionesVista = setInterval(()=>{ cargarPeticiones(); cargarRetiros(); }, 10000);
     }
     if(nombre==="cargas"){
@@ -9668,12 +9797,40 @@ async function credTabla(cual){
      403 simplemente deja el card en "solo admin". */
   const API_INTEG = API_BASE + "/crm_integracion.php";
   let gnCargada = null;   // null = sin datos (no admin / error); bool si se supo
+  let gnVipKeyCargada = false;
+  let gnVipSecretStoreReady = false;
 
   async function gnCargar(){
     let d;
     try{ d = await jget({accion:"estado"}, API_INTEG); }catch(e){ d = null; }
     if(!d || !d.ok){
       $("#gnEstado").textContent = "Solo un admin puede ver y cargar estas credenciales.";
+      return;
+    }
+    const esVip = d.plataforma_juego === "ganamos_vip";
+    $("#gnOnlineCampos").style.display = esVip ? "none" : "";
+    $("#gnVipAviso").style.display = esVip ? "" : "none";
+    $("#gnVipCampos").style.display = esVip ? "" : "none";
+    if(esVip){
+      gnCargada = !!d.cargada;
+      gnVipKeyCargada = !!d.vip_key_cargada;
+      gnVipSecretStoreReady = !!d.vip_secret_store_ready;
+      $("#gnUser").value = "";
+      $("#gnPass").value = "";
+      $("#gnVipUser").value = d.usuario || "";
+      $("#gnVipPass").value = "";
+      $("#gnVipApiKey").value = "";
+      $("#gnVipApiKey").placeholder = d.vip_key_cargada ? "Token guardado cifrado; dejalo vacío si no vas a reemplazarlo" : "token emitido por GanamosVIP";
+      $("#gnEstado").textContent = !gnVipSecretStoreReady
+        ? "Configuración VIP pendiente del servidor: aún no puede guardar credenciales cifradas."
+        : d.vip_verificado
+        ? "Agente VIP verificado · " + (d.vip_verificado_en || "sesión guardada")
+        : (d.cargada ? "Credenciales VIP guardadas · falta validar agente y sesión" : "Plataforma seleccionada: GanamosVIP · falta configurar el conector");
+      $("#gnVipAviso").innerHTML = !gnVipSecretStoreReady
+        ? '<b>Falta preparar el almacenamiento seguro.</b> El servidor debe tener una clave maestra de cifrado antes de que cualquier cliente pueda guardar token o contraseña.'
+        : '<b>Entorno aislado.</b> Los workers de Ganamos Online siguen pausados. Cada CRM guarda sus propios secretos cifrados. El token se enviará únicamente a <b>ganamosvip-api.net</b> cuando la API necesite autenticar una consulta. La documentación no define un endpoint de listado de jugadores.';
+      $("#gnVipGuardar").disabled = !gnVipSecretStoreReady;
+      $("#gnVipProbar").disabled = !gnVipSecretStoreReady;
       return;
     }
     gnCargada = !!d.cargada;
@@ -9700,6 +9857,33 @@ async function credTabla(cual){
     toast(d.aviso || "Credenciales guardadas");
     gnCargar();
     gpAvisosRevisar();
+  });
+
+  $("#gnVipGuardar").addEventListener("click", async ()=>{
+    const u = $("#gnVipUser").value.trim(), p = $("#gnVipPass").value, k = $("#gnVipApiKey").value.trim();
+    if(!u || !p || (!k && !gnVipKeyCargada)){
+      toast("Completá usuario, contraseña y token API VIP"); return;
+    }
+    const btn = $("#gnVipGuardar"); btn.disabled = true; const t = btn.textContent; btn.textContent = "Guardando…";
+    let d;
+    try{ d = await jpost({accion:"guardar_vip", usuario:u, password:p, api_key:k}, API_INTEG); }
+    catch(e){ d = null; }
+    btn.disabled = false; btn.textContent = t;
+    if(!d || !d.ok){ toast((d && d.error) || "No se pudieron guardar las credenciales VIP"); return; }
+    toast(d.aviso || "Credenciales VIP guardadas");
+    gnCargar();
+  });
+
+  $("#gnVipProbar").addEventListener("click", async ()=>{
+    if(!gnCargada){ toast("Primero guardá las credenciales VIP"); return; }
+    const btn = $("#gnVipProbar"); btn.disabled = true; const t = btn.textContent; btn.textContent = "Validando…";
+    let d;
+    try{ d = await jpost({accion:"probar_vip"}, API_INTEG); }
+    catch(e){ d = null; }
+    btn.disabled = false; btn.textContent = t;
+    if(!d || !d.ok){ toast((d && d.error) || "No se pudo validar la sesión VIP"); return; }
+    toast(d.aviso || "Agente VIP validado");
+    gnCargar();
   });
 
   /* ================== AVISOS PRIORITARIOS (arriba de todo) ==================
@@ -10207,6 +10391,16 @@ async function credTabla(cual){
       const r = await fetch(API_SUS + "?accion=estado", { credentials:"same-origin" });
       const d = await r.json();
       if(!d.ok) return;
+      if(d.exenta){
+        val.textContent = "Indefinido";
+        box.title = "Acceso indefinido administrado por Goldpaw";
+        box.classList.remove("alerta", "aviso");
+        box.dataset.exenta = "1";
+        box.style.cursor = "default";
+        return;
+      }
+      box.dataset.exenta = "0";
+      box.style.cursor = "pointer";
       val.textContent = "$" + nf.format(Math.round(d.saldo_usd)) + " USD";
       const n = Number(d.dias_restantes) || 0;
       // El detalle ("alcanza para X días") ya no ocupa una línea propia --
@@ -11729,12 +11923,104 @@ async function credTabla(cual){
     }catch(err){ if(err.message!=="sesion_requerida") toast("No se pudo subir"); }
   });
 
-  /* ---------- PETICIONES DE JUGADORES: el filtro de las dos secciones -------
-     Una sola pantalla, como en el panel de ganamos. El filtro no recarga nada:
-     las dos listas ya estan pedidas (ver el switch de vistas), aca solo se
-     muestra u oculta. Asi cambiar de pestaña es instantaneo y el contador de
-     cada seccion siempre esta al dia. */
+  /* ---------- PETICIONES: bandeja abierta arriba, historial abajo --------- */
   let ptOp = "todos";
+
+  function ptFechaLocal(iso){
+    if(!iso) return "";
+    const d=fechaDB(iso); if(Number.isNaN(d.getTime())) return "";
+    return new Intl.DateTimeFormat("en-CA",{timeZone:TZ_AR,year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
+  }
+  function ptFechaPanel(iso){
+    if(!iso) return "—";
+    const raw=String(iso), d=/Z$|[+-]\d{2}:\d{2}$/.test(raw) ? new Date(raw) : fechaDB(raw);
+    if(Number.isNaN(d.getTime())) return "—";
+    return new Intl.DateTimeFormat("es-AR",{timeZone:TZ_AR,day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
+  }
+  function ptHoyLocal(){
+    return new Intl.DateTimeFormat("en-CA",{timeZone:TZ_AR,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  }
+  function ptSumarDia(ymd,n){
+    const [y,m,d]=ymd.split("-").map(Number), x=new Date(Date.UTC(y,m-1,d+n));
+    return x.getUTCFullYear()+"-"+String(x.getUTCMonth()+1).padStart(2,"0")+"-"+String(x.getUTCDate()).padStart(2,"0");
+  }
+  function ptAplicarFiltros(){
+    const id=( $("#ptFiltroId")?.value || "" ).trim().toLowerCase();
+    const usuario=( $("#ptFiltroUsuario")?.value || "" ).trim().toLowerCase();
+    const desde=$("#ptFechaDesde")?.value||"", hasta=$("#ptFechaHasta")?.value||"";
+    document.querySelectorAll("#ptList [data-pt-row]").forEach(row=>{
+      const ok=(!id||(row.dataset.ptId||"").toLowerCase().includes(id))&&
+        (!usuario||(row.dataset.ptUser||"").toLowerCase().includes(usuario))&&
+        (!desde||(!!row.dataset.ptDay&&row.dataset.ptDay>=desde))&&(!hasta||(!!row.dataset.ptDay&&row.dataset.ptDay<=hasta))&&
+        (ptOp==="todos"||ptOp===row.dataset.ptOp);
+      row.hidden=!ok;
+    });
+    [$("#ptList")].filter(Boolean).forEach(list=>{
+      const rows=[...list.querySelectorAll("[data-pt-row]")];
+      let empty=list.querySelector(":scope > .pt-filter-empty");
+      const hasFilter=!!(id||usuario||desde||hasta);
+      if(rows.length&&hasFilter&&!empty){empty=document.createElement("div");empty.className="pt-row-filter-empty pt-filter-empty";empty.textContent="No hay solicitudes que coincidan con estos filtros.";list.appendChild(empty);}
+      if(empty) empty.hidden=!rows.length||rows.some(row=>!row.hidden);
+    });
+    ptActualizarAbiertas();
+  }
+  function ptOrdenarFilas(list){
+    if(!list) return;
+    [...list.querySelectorAll(":scope > [data-pt-row]")]
+      .sort((a,b)=>String(b.dataset.ptDay||"").localeCompare(String(a.dataset.ptDay||"")) ||
+                    String(b.dataset.ptId||"").localeCompare(String(a.dataset.ptId||"")))
+      .forEach(row=>list.appendChild(row));
+  }
+  function ptPintarDepositos(html){
+    const cont=$("#ptList"); if(!cont) return;
+    const retiros=[...cont.querySelectorAll(':scope > [data-pt-row][data-pt-op="retiro"]')];
+    cont.innerHTML=html;
+    retiros.forEach(row=>cont.appendChild(row));
+    if(retiros.length) cont.querySelectorAll(":scope > .nouser").forEach(x=>x.remove());
+    ptOrdenarFilas(cont); ptAplicarFiltros();
+    if(!cont.querySelector("[data-pt-row]")&&!cont.querySelector(".nouser"))
+      cont.innerHTML='<div class="nouser">No hay solicitudes abiertas en este momento.</div>';
+  }
+  function ptMezclarRetiros(){
+    const cont=$("#ptList"), stage=$("#retList"); if(!cont||!stage) return;
+    const depositos=[...cont.querySelectorAll(':scope > [data-pt-row][data-pt-op="deposito"]')];
+    const retiros=[...stage.querySelectorAll(':scope > [data-pt-row][data-pt-op="retiro"]')];
+    cont.innerHTML="";
+    [...depositos,...retiros].forEach(row=>cont.appendChild(row));
+    stage.innerHTML="";
+    ptOrdenarFilas(cont); ptAplicarFiltros();
+    if(!depositos.length&&!retiros.length)
+      cont.innerHTML='<div class="nouser">No hay solicitudes abiertas en este momento.</div>';
+  }
+  $("#ptFiltroAplicar")?.addEventListener("click",ptAplicarFiltros);
+  $("#ptFiltroLimpiar")?.addEventListener("click",()=>{
+    ["#ptFiltroId","#ptFiltroUsuario","#ptFechaDesde","#ptFechaHasta"].forEach(sel=>{const el=$(sel);if(el)el.value="";});
+    document.querySelectorAll("#ptRangosRapidos button").forEach(b=>b.classList.remove("on"));
+    ptFiltroPoner("todos"); ptAplicarFiltros();
+  });
+  $("#ptRangosRapidos")?.addEventListener("click",e=>{
+    const b=e.target.closest("button[data-rango]"); if(!b)return;
+    const hoy=ptHoyLocal(); let desde=hoy,hasta=hoy;
+    if(b.dataset.rango==="recientes"){ desde=ptSumarDia(hoy,-3); hasta=ptSumarDia(hoy,1); }
+    if(b.dataset.rango==="ayer") desde=hasta=ptSumarDia(hoy,-1);
+    if(b.dataset.rango==="semana"){
+      const dow=new Date(hoy+"T12:00:00Z").getUTCDay(); desde=ptSumarDia(hoy,-((dow+6)%7));
+    }
+    if(b.dataset.rango==="mes") desde=hoy.slice(0,7)+"-01";
+    if(b.dataset.rango==="mes-pasado"){
+      const primero=hoy.slice(0,7)+"-01", ultimo=ptSumarDia(primero,-1); desde=ultimo.slice(0,7)+"-01"; hasta=ultimo;
+    }
+    $("#ptFechaDesde").value=desde; $("#ptFechaHasta").value=hasta;
+    document.querySelectorAll("#ptRangosRapidos button").forEach(x=>x.classList.toggle("on",x===b)); ptAplicarFiltros();
+  });
+  // Mismo recorte inicial que el panel de Ganamos; se puede ampliar con los
+  // filtros rápidos si hace falta revisar solicitudes anteriores.
+  {
+    const hoy=ptHoyLocal();
+    if($("#ptFechaDesde")) $("#ptFechaDesde").value=ptSumarDia(hoy,-3);
+    if($("#ptFechaHasta")) $("#ptFechaHasta").value=ptSumarDia(hoy,1);
+  }
+  ["#ptFiltroId","#ptFiltroUsuario"].forEach(sel=>$(sel)?.addEventListener("keydown",e=>{if(e.key==="Enter")ptAplicarFiltros();}));
 
   function ptFiltroPoner(op){
     ptOp = (op === "deposito" || op === "retiro") ? op : "todos";
@@ -11743,14 +12029,8 @@ async function credTabla(cual){
       cont.querySelectorAll(".tab").forEach(b=>
         b.classList.toggle("on", b.dataset.op === ptOp));
     }
-    const dep = $("#ptSecDep"), ret = $("#ptSecRet");
-    if(dep) dep.hidden = (ptOp === "retiro");
-    if(ret) ret.hidden = (ptOp === "deposito");
-    /* Con una sola seccion a la vista el titulo sobra: ya lo dice la pestaña
-       encendida. Con las dos, hace falta para saber donde empieza cada una. */
-    const soloUna = ptOp !== "todos";
-    $("#ptSecDep .pt-sec-tit")?.toggleAttribute("hidden", soloUna);
-    $("#ptSecRet .pt-sec-tit")?.toggleAttribute("hidden", soloUna);
+    ptActualizarAbiertas();
+    ptAplicarFiltros();
   }
 
   $("#ptFiltro")?.addEventListener("click", (e)=>{
@@ -11770,6 +12050,12 @@ async function credTabla(cual){
      esta funcion leyera el texto que ella misma escribio en #badgePeticiones,
      cada pasada se sumaria a si misma y el numero crecería solo. */
   let ptNPet = 0, ptNRet = 0;
+
+  function ptActualizarAbiertas(){
+    const n = [...document.querySelectorAll("#ptList [data-pt-row]")].filter(row=>!row.hidden).length;
+    const cap = $("#ptAbiertasCap");
+    if(cap) cap.textContent = `${n} ${n===1 ? "solicitud visible" : "solicitudes visibles"}`;
+  }
 
   function ptBadgeUnificado(){
     const b = $("#badgePeticiones");
@@ -11900,7 +12186,7 @@ async function credTabla(cual){
     aprobada:  {t:"Aprobada",                   c:"#2ecc71"},
     revision:  {t:"Necesita que la mires",      c:"#f1c40f"},
     error:     {t:"El panel la rechazó",        c:"#e74c3c"},
-    cerrada:   {t:"Resuelta fuera del CRM",     c:"var(--muted)"},
+    cerrada:   {t:"Ya no está abierta en Ganamos", c:"var(--muted)"},
   };
 
   /* "hace 1648 min que espera" es un numero que nadie lee. A partir de dos
@@ -12030,8 +12316,8 @@ async function credTabla(cual){
     if(!cont.innerHTML) cont.innerHTML = `<div class="nouser">Cargando…</div>`;
     let d;
     try{ d = await jget({accion:"listar"}, API_PET); }
-    catch(e){ cont.innerHTML = `<div class="nouser">Error al cargar.</div>`; return; }
-    if(!d.ok){ cont.innerHTML = `<div class="nouser">${esc(d.error||"Error")}</div>`; return; }
+    catch(e){ ptPintarDepositos(`<div class="nouser">Error al cargar depósitos.</div>`); return; }
+    if(!d.ok){ ptPintarDepositos(`<div class="nouser">${esc(d.error||"Error")}</div>`); return; }
 
     const avisoWorker = $("#ptManualAviso");
     if(avisoWorker){
@@ -12042,13 +12328,15 @@ async function credTabla(cual){
     }
 
     if(d.sin_migracion){
-      cont.innerHTML = `<div class="nouser">Falta aplicar la migración 48. Avisale a soporte.</div>`;
+      ptPintarDepositos(`<div class="nouser">Falta aplicar la migración 48. Avisale a soporte.</div>`);
       return;
     }
     const pendientes = d.items.filter(p => p.estado==="revision" || p.estado==="error" || p.demorada).length;
-    $("#ptCap").textContent = pendientes ? pendientes + " para mirar" : "todo al día";
+    $("#ptCap").textContent = `${d.items.length} abiertas${pendientes ? ` · ${pendientes} para mirar` : ""}`;
+    $("#ptCap").dataset.total = String(d.items.length);
+    ptActualizarAbiertas();
     if(!d.items.length){
-      cont.innerHTML = `<div class="nouser">Todavía nadie pidió una carga desde el botón Depósitos.</div>`;
+      ptPintarDepositos(`<div class="nouser">No hay depósitos abiertos en este momento.</div>`);
       return;
     }
     cont.innerHTML = d.items.map(p=>{
@@ -12058,20 +12346,15 @@ async function credTabla(cual){
       const dem = p.demorada
         ? ` · <b style="color:#f1c40f">${ptEspera(p.minutos)} que espera</b>` : "";
       const motivo = ptMotivo(p);
-      /* CERRAR A MANO. El caso real: el matcher no puede probar cual
-         transferencia es, el operador la aprueba en el panel de ganamos, y acá
-         quedaba "Esperando la transferencia" PARA SIEMPRE -- no habia ninguna
-         accion en esta pantalla. Solo aparece en las que esperan algo: una
-         aprobada ya se resolvio sola. */
       const puedeCerrar = p.estado==="esperando" || p.estado==="revision" || p.estado==="error";
-      const btnCerrar = puedeCerrar
-        ? `<button class="btn-mini-accion" data-cerrar="${p.request_id}" type="button"
-                   title="Sacarla de ESTA lista. No la cancela en ganamos.">Sacar de la lista</button>` : "";
       /* RECHAZAR DE VERDAD: la cancela en ganamos. Distinto de "Sacar de la
          lista", que solo limpia esta pantalla. No aparece si ya tiene una
          transferencia asociada: ahí el jugador pagó y lo que corresponde es
          aprobar, no cancelar. */
       const rechazoEnCamino = !!p.rechazo_pedido_en;
+      const aprobacionEnCamino = !!p.aprobacion_en_camino;
+      const btnAprobar = (puedeCerrar && !p.pago_id_unico && !rechazoEnCamino && !aprobacionEnCamino)
+        ? `<button class="btn-mini-accion exito" data-aprobar-peticion="${p.request_id}" type="button" title="Confirmá solo si verificaste que el dinero ingresó">Aceptar</button>` : "";
       const btnRechazar = (puedeCerrar && !p.pago_id_unico && !rechazoEnCamino)
         ? `<button class="btn-mini-accion peligro" data-rechazar="${p.request_id}" type="button"
                    title="Cancelarla en ganamos, no solo acá">Rechazar</button>` : "";
@@ -12084,39 +12367,136 @@ async function credTabla(cual){
         : (p.estado === "esperando"
             ? `<span class="urg-chip warn">${ico("reloj")}Rechazo en camino</span>`
             : `<span class="urg-chip crit" title="Se pidió rechazarla pero no se pudo cancelar en ganamos. Miralo en el panel.">${ico("reloj")}El rechazo no salió</span>`);
+      const chipAprobacion = aprobacionEnCamino
+        ? `<span class="urg-chip warn">${ico("reloj")}Aceptación enviada al panel</span>` : "";
       return `
-      <div class="comp-row">
-        <div class="cr-top">
-          <span>${esc(p.username)} <span style="color:var(--muted)">#${p.request_id}</span></span>
-          <span class="pt-der">${money(p.monto)}${btnRechazar}${btnCerrar}</span>
+      <article class="pt-table-group" data-pt-row data-pt-op="deposito" data-pt-id="${esc(p.request_id)}" data-pt-user="${esc(p.username||"")}" data-pt-day="${esc(ptFechaLocal(p.creada_api||p.primera_vez||p.creada_en||""))}">
+        <div class="pt-table-main">
+          <span class="pt-table-cell pt-table-date">${esc(ptFechaPanel(p.creada_api||p.primera_vez))}</span>
+          <span class="pt-table-cell pt-table-id">${esc(p.request_id)}</span>
+          <span class="pt-table-cell pt-table-user" title="${esc(p.username||"")}">${esc(p.username||"—")}</span>
+          <span class="pt-table-cell"><span class="pt-tipo dep pt-table-type">Depósito</span></span>
+          <span class="pt-table-cell">${p.alias_destino?"Alias/CBU":"—"}</span>
+          <span class="pt-table-cell" title="${esc(p.alias_destino||"")}">${esc(p.alias_destino||"—")}</span>
+          <span class="pt-table-cell pt-table-amount">${money(p.monto)}</span>
+          <span class="pt-table-cell" title="${esc(p.titular||"")}">${esc(p.titular||"—")}</span>
+          <span class="pt-table-cell"><input class="pt-table-bonus" data-bono-pct="${esc(p.request_id)}" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="%" value="${p.bono_manual_pct==null?"":esc(p.bono_manual_pct)}" aria-label="Bono porcentual para la solicitud ${esc(p.request_id)}"></span>
+          <span class="pt-table-cell pt-table-actions">${btnAprobar}${btnRechazar}</span>
         </div>
-        <div class="cr-sub">
-          <b style="color:${e.c}">${esc(e.t)}</b>${dem}${chipRechazo}
+        <div class="pt-table-detail">
+          <b style="color:${e.c}">${esc(e.t)}</b> · ${esc(hace(p.primera_vez))}${dem}${chipRechazo}${chipAprobacion}
           ${p.titular ? " · a nombre de " + esc(p.titular) : ""}
-        </div>
-        ${motivo ? `<div class="cr-sub" style="opacity:.8">${esc(motivo)}</div>` : ""}
-        ${p.ya_acreditada ? `<div class="rr-yaesta">ℹ️ <b>Ojo: a este jugador ya se le acreditó el mismo monto por el chat.</b>
+          ${p.alias_destino ? " · destino " + esc(p.alias_destino) : ""}
+          ${motivo ? `<div class="pt-table-note">${esc(motivo)}</div>` : ""}
+          ${p.ya_acreditada ? `<div class="rr-yaesta pt-table-warning">ℹ️ <b>Ojo: a este jugador ya se le acreditó el mismo monto por el chat.</b>
              Recarga ${esc(p.ya_acreditada.referencia)}, el
              ${esc(String(p.ya_acreditada.cuando).slice(5,16))}.
              Lo más probable es que haya pedido la carga por los dos lados y esta
              sobre. <b>Fijate antes de aprobar</b> — también puede haber cargado dos
              veces el mismo monto, que es válido.</div>` : ""}
-        ${p.hecho_en_panel ? `<div class="rr-yaesta">⚠️ <b>Ojo: esto ya figura hecho en el panel.</b>
+          ${p.hecho_en_panel ? `<div class="rr-yaesta pt-table-warning">⚠️ <b>Ojo: esto ya figura hecho en el panel.</b>
              Entraron ${money(p.hecho_en_panel.monto)} el
              ${esc(String(p.hecho_en_panel.cuando).slice(5,16))}
              (pago ${p.hecho_en_panel.payment_id}).
              Si es la misma, <b>rechazarla le cancela algo que ya cobró</b> y aprobarla
              se la paga dos veces — cerrala.</div>` : ""}
-      </div>`;
+        </div>
+      </article>`;
     }).join("");
+    ptPintarDepositos(cont.innerHTML);
 
-    cont.querySelectorAll("[data-cerrar]").forEach(btn=>{
-      btn.addEventListener("click", ()=> cerrarPeticion(+btn.getAttribute("data-cerrar"), btn));
+    cont.querySelectorAll("[data-aprobar-peticion]").forEach(btn=>{
+      btn.addEventListener("click", ()=> aprobarPeticion(+btn.getAttribute("data-aprobar-peticion"), btn));
     });
     cont.querySelectorAll("[data-rechazar]").forEach(btn=>{
       btn.addEventListener("click", ()=> rechazarPeticion(+btn.getAttribute("data-rechazar"), btn));
     });
+    ptAplicarFiltros();
   }
+
+  const ptHist = {tipo:"todos", q:"", offsetDep:0, offsetRet:0, dep:[], ret:[], masDep:false, masRet:false, totalDep:0, totalRet:0, busy:false, seq:0};
+  const PT_HIST_PAGE = 100;
+  const RET_HIST_ESTADO = {hecha:"Resuelto", cancelada:"Cancelado", cerrado_panel:"Cerrado en Ganamos"};
+
+  function ptHistPintar(){
+    const cont = $("#ptHistList");
+    if(!cont) return;
+    const filas = [
+      ...(ptHist.tipo === "retiro" ? [] : ptHist.dep.map(x=>({...x, _tipo:"deposito"}))),
+      ...(ptHist.tipo === "deposito" ? [] : ptHist.ret.map(x=>({...x, _tipo:"retiro"}))),
+    ].sort((a,b)=>String(b.resuelta_en||b.actualizada_en||b.creada_en||b.primera_vez||"").localeCompare(String(a.resuelta_en||a.actualizada_en||a.creada_en||a.primera_vez||"")));
+
+    const total = ptHist.tipo === "deposito" ? ptHist.totalDep
+      : (ptHist.tipo === "retiro" ? ptHist.totalRet : ptHist.totalDep+ptHist.totalRet);
+    $("#ptHistCap").textContent = `${total} ${total===1 ? "registro" : "registros"} · ${ptHist.q ? "coinciden con la búsqueda" : "en el historial"}`;
+    if(!filas.length){
+      cont.innerHTML = `<div class="nouser">${ptHist.q ? "No hay resultados para esa búsqueda." : "Todavía no hay peticiones resueltas para mostrar."}</div>`;
+    } else {
+      cont.innerHTML = filas.map(x=>{
+        const retiro = x._tipo === "retiro";
+        const etiqueta = retiro ? "Retiro" : "Depósito";
+        const id = retiro ? x.id : x.request_id;
+        const estado = retiro ? (RET_HIST_ESTADO[x.estado] || x.estado) : (PET_ESTADO[x.estado]?.t || x.estado);
+        const fecha = x.resuelta_en || x.actualizada_en || x.creada_en || x.primera_vez || "";
+        const detalle = retiro
+          ? (x.del_juego ? "Solicitud desde el juego" : (x.motivo || "Solicitud por chat"))
+          : (x.titular || x.motivo || "");
+        return `<article class="pt-history-row">
+          <div class="pt-history-main"><b><span class="pt-tipo ${retiro?"ret":"dep"}">${etiqueta}</span> &nbsp;${retiro?"@":""}${esc(x.usuario||x.username||"Jugador")}</b>
+            <small>#${esc(id)} · ${fecha ? esc(hace(fecha)) : "fecha no disponible"}</small>
+          </div>
+          <div class="pt-history-meta">${money(x.monto)}${detalle ? `<small>${esc(detalle)}</small>` : ""}</div>
+          <div class="pt-history-state"><span class="ret-tag ${retiro?esc(x.estado):esc(x.estado)}">${esc(estado)}</span></div>
+        </article>`;
+      }).join("");
+    }
+    const mas = $("#ptHistMas");
+    if(mas) mas.hidden = !(ptHist.tipo === "deposito" ? ptHist.masDep
+      : (ptHist.tipo === "retiro" ? ptHist.masRet : ptHist.masDep || ptHist.masRet));
+  }
+
+  async function cargarHistorialPeticiones(mas=false){
+    if(ptHist.busy && mas) return;
+    const seq = mas ? ptHist.seq : ++ptHist.seq;
+    if(!mas){
+      ptHist.offsetDep=0; ptHist.offsetRet=0; ptHist.dep=[]; ptHist.ret=[];
+      ptHist.masDep=false; ptHist.masRet=false; ptHist.totalDep=0; ptHist.totalRet=0;
+      $("#ptHistList").innerHTML = `<div class="nouser">Cargando historial…</div>`;
+    }
+    ptHist.busy=true;
+    const tareas=[];
+    const pideDep = ptHist.tipo !== "retiro" && (!mas || ptHist.masDep);
+    const pideRet = ptHist.tipo !== "deposito" && (!mas || ptHist.masRet);
+    if(pideDep) tareas.push(jget({accion:"historial",limit:PT_HIST_PAGE,offset:ptHist.offsetDep,q:ptHist.q},API_PET).then(d=>({tipo:"dep",d})));
+    if(pideRet) tareas.push(jget({accion:"historial",limit:PT_HIST_PAGE,offset:ptHist.offsetRet,q:ptHist.q},API_RET).then(d=>({tipo:"ret",d})));
+    try{
+      const respuestas=await Promise.all(tareas);
+      if(seq!==ptHist.seq) return;
+      for(const {tipo,d} of respuestas){
+        if(!d?.ok) throw new Error(d?.error || "No se pudo consultar el historial");
+        if(tipo==="dep"){
+          ptHist.dep.push(...(d.items||[])); ptHist.totalDep=Number(d.total||0); ptHist.masDep=!!d.has_more;
+          ptHist.offsetDep += PT_HIST_PAGE;
+        }else{
+          ptHist.ret.push(...(d.items||[])); ptHist.totalRet=Number(d.total||0); ptHist.masRet=!!d.has_more;
+          ptHist.offsetRet += PT_HIST_PAGE;
+        }
+      }
+      ptHistPintar();
+    }catch(e){
+      if(seq===ptHist.seq) $("#ptHistList").innerHTML = `<div class="nouser">No se pudo cargar el historial. ${esc(e.message||"")}</div>`;
+    }finally{if(seq===ptHist.seq) ptHist.busy=false;}
+  }
+
+  $("#ptHistFiltro")?.addEventListener("click",e=>{
+    const b=e.target.closest(".tab"); if(!b) return;
+    activarTab("#ptHistFiltro",b); ptHist.tipo=b.dataset.op||"todos"; cargarHistorialPeticiones(false);
+  });
+  let ptHistDebounce;
+  $("#ptHistQ")?.addEventListener("input",e=>{
+    clearTimeout(ptHistDebounce); ptHistDebounce=setTimeout(()=>{ptHist.q=e.target.value.trim();cargarHistorialPeticiones(false);},300);
+  });
+  $("#ptHistMas")?.addEventListener("click",()=>cargarHistorialPeticiones(true));
 
   /* NO acredita nada: la carga ya la hizo el operador en el panel. Acá solo se
      deja de preguntar por ella. La nota es la única constancia de por qué se
@@ -12143,6 +12523,20 @@ async function credTabla(cual){
       btn.disabled = false; btn.textContent = "Sacar de la lista";
       toast(d.error || "No se pudo cerrar");
     }
+  }
+
+  async function aprobarPeticion(rid, btn){
+    const pctInput = document.querySelector(`[data-bono-pct="${rid}"]`);
+    const pctTxt = (pctInput?.value || "0").trim();
+    const pct = Number(String(pctTxt).replace(",", "."));
+    if(!Number.isFinite(pct) || pct < 0 || pct > 100){ toast("El bono debe estar entre 0 y 100%"); return; }
+    if(!confirm(`Se enviará a Ganamos la aprobación de #${rid} con ${pct}% de bono.\n\nConfirmá que verificaste que la transferencia ingresó.`)) return;
+    btn.disabled = true; btn.textContent = "Enviando…";
+    try{
+      const d = await jpost({accion:"aprobar", request_id:rid, bono_pct:pct}, API_PET);
+      if(d.ok){ toast(d.mensaje || "Aprobación enviada"); cargarPeticiones(); actualizarBadgePeticiones(); }
+      else { btn.disabled=false; btn.textContent="Aceptar"; toast(d.error || "No se pudo enviar la aprobación"); }
+    }catch(e){ btn.disabled=false; btn.textContent="Aceptar"; toast("Error de conexión al enviar la aprobación"); }
   }
 
   /* Rechazar DE VERDAD: la cancela en ganamos. El CRM no puede hacerlo solo
@@ -12594,7 +12988,9 @@ async function credTabla(cual){
     catch(e){ $("#retList").innerHTML = `<div class="nouser">Error al cargar.</div>`; return; }
     if(!d.ok){ $("#retList").innerHTML = `<div class="nouser">${esc(d.error||"Error")}</div>`; return; }
     $("#retCap").textContent = d.items.length + (d.items.length===1 ? " retiro" : " retiros");
-    if(!d.items.length){ $("#retList").innerHTML = `<div class="nouser">No hay retiros${retEstado?" en ese estado":""}${retQ?" para esa búsqueda":""}.</div>`; return; }
+    $("#retCap").dataset.total = String(d.items.length);
+    ptActualizarAbiertas();
+    if(!d.items.length){ $("#retList").innerHTML = ""; ptMezclarRetiros(); return; }
 
     $("#retList").innerHTML = d.items.map(r=>{
       const btns = [];
@@ -12617,17 +13013,23 @@ async function credTabla(cual){
           ? `<button class="rr-copiar" data-copiar="${esc(r.destino)}" type="button"
                      title="Copiar para pegarlo en el panel">${ico("copiar")}<code>${esc(r.destino)}</code></button>`
           : `<span class="rr-dato falta">Sin CBU/alias</span>`;
-        return `<div class="ret-row">
-          <div class="rr-mid">
-            <div class="rr-user">@${esc(r.usuario)}<span class="ret-tag pendiente">Pedido en el juego</span>${chip}${chipDoble}</div>
-            <div class="rr-sub">#${r.id} · ${hace(r.creada_en)} · lo resolvés en el panel de ganamos</div>
-            <div class="rr-destino">${dst}
-              ${r.destino_nombre ? `<span class="rr-dato">${esc(r.destino_nombre)}</span>` : ""}
-            </div>
+        return `<article class="pt-table-group" data-pt-row data-pt-op="retiro" data-pt-id="${esc(r.id)}" data-pt-user="${esc(r.usuario||"")}" data-pt-day="${esc(ptFechaLocal(r.creada_en||""))}">
+          <div class="pt-table-main">
+            <span class="pt-table-cell pt-table-date">${esc(ptFechaPanel(r.creada_en))}</span>
+            <span class="pt-table-cell pt-table-id">${esc(r.id)}</span>
+            <span class="pt-table-cell pt-table-user" title="${esc(r.usuario||"")}">@${esc(r.usuario||"—")}</span>
+            <span class="pt-table-cell"><span class="pt-tipo ret pt-table-type">Retiro</span></span>
+            <span class="pt-table-cell">${r.destino?"CBU/Alias":"—"}</span>
+            <span class="pt-table-cell">${dst}</span>
+            <span class="pt-table-cell pt-table-amount">${money(r.monto)}</span>
+            <span class="pt-table-cell" title="${esc(r.destino_nombre||"")}">${esc(r.destino_nombre||"—")}</span>
+            <span class="pt-table-cell">—</span>
+            <span class="pt-table-cell pt-table-actions"><span class="ret-tag pendiente">En Ganamos</span></span>
           </div>
-          <div class="rr-monto">${money(r.monto)}</div>
-          <div class="rr-acciones"></div>
-        </div>`;
+          <div class="pt-table-detail"><b>Pedido en el juego</b> · ${esc(hace(r.creada_en))} · lo resolvés en el panel de Ganamos ${chip}${chipDoble}
+            ${r.destino_nombre ? `<div class="pt-table-note">Titular del destino: ${esc(r.destino_nombre)}</div>` : ""}
+          </div>
+        </article>`;
       }
       /* ¿ESTE RETIRO YA SE HIZO A MANO EN EL PANEL?
          El 16/09/2026 había cuatro pedidos esperando aprobación y TRES ya
@@ -12727,18 +13129,27 @@ async function credTabla(cual){
         ? `<span class="urg-chip ${dias>=3?"crit":"warn"}">${ico("reloj")}Espera hace ${dias} ${dias===1?"día":"días"}</span>`
         : "";
 
-      return `<div class="ret-row">
-        <div class="rr-mid">
-          <div class="rr-user">@${esc(r.usuario)}<span class="ret-tag ${esc(r.estado)}">${esc(tagTxt)}</span>${hgChip}${chipEspera}${chipDoble}</div>
-          <div class="rr-sub">#${r.id} · ${hace(r.creada_en)}${r.motivo?" · "+esc(r.motivo):""}</div>
-          ${yaEsta}
-          ${dest}
-          ${nota}
+      return `<article class="pt-table-group" data-pt-row data-pt-op="retiro" data-pt-id="${esc(r.id)}" data-pt-user="${esc(r.usuario||"")}" data-pt-day="${esc(ptFechaLocal(r.creada_en||""))}">
+        <div class="pt-table-main">
+          <span class="pt-table-cell pt-table-date">${esc(ptFechaPanel(r.creada_en))}</span>
+          <span class="pt-table-cell pt-table-id">${esc(r.id)}</span>
+          <span class="pt-table-cell pt-table-user" title="${esc(r.usuario||"")}">@${esc(r.usuario||"—")}</span>
+          <span class="pt-table-cell"><span class="pt-tipo ret pt-table-type">Retiro</span></span>
+          <span class="pt-table-cell">${r.destino?"CBU/Alias":"—"}</span>
+          <span class="pt-table-cell">${dest}</span>
+          <span class="pt-table-cell pt-table-amount">${money(r.monto)}</span>
+          <span class="pt-table-cell" title="${esc(r.destino_nombre||"")}">${esc(r.destino_nombre||"—")}</span>
+          <span class="pt-table-cell">—</span>
+          <span class="pt-table-cell pt-table-actions">${btns.join("")}</span>
         </div>
-        <div class="rr-monto">${money(r.monto)}</div>
-        <div class="rr-acciones">${btns.join("")}</div>
-      </div>`;
+        <div class="pt-table-detail"><b>${esc(tagTxt)}</b> · ${esc(hace(r.creada_en))}${chipEspera}${hgChip}${chipDoble}
+          ${r.motivo?`<div class="pt-table-note">${esc(r.motivo)}</div>`:""}
+          ${yaEsta?`<div class="pt-table-warning">${yaEsta}</div>`:""}
+          ${nota?`<div class="pt-table-note">${nota}</div>`:""}
+        </div>
+      </article>`;
     }).join("");
+    ptAplicarFiltros();
     $("#retList").querySelectorAll("[data-accion='aprobar']").forEach(btn=>{
       btn.addEventListener("click", ()=>{
         // La fila entera y no solo el id: el aviso tiene que decir a QUIEN y
@@ -12794,6 +13205,8 @@ async function credTabla(cual){
         }
       });
     });
+    ptMezclarRetiros();
+    ptAplicarFiltros();
   }
 
   /* Cerrar un retiro que se pagó POR FUERA (transferencia desde el panel). Sin
@@ -12911,13 +13324,7 @@ async function credTabla(cual){
     } else { toast(d.error || "No se pudo cancelar"); }
   });
 
-  $("#retTabs").addEventListener("click", e=>{
-    const b = e.target.closest(".tab"); if(!b) return;
-    activarTab("#retTabs", b);
-    retEstado = b.getAttribute("data-e");
-    cargarRetiros();
-  });
-  $("#retQ").addEventListener("input", e=>{
+  $("#retQ")?.addEventListener("input", e=>{
     clearTimeout(debounce);
     debounce = setTimeout(()=>{ retQ = e.target.value.trim(); cargarRetiros(); }, 300);
   });
@@ -16672,6 +17079,7 @@ async function credTabla(cual){
     const canal = nvCanalActual();
     $("#nvPrevPush").style.display = canal==="chat" ? "none" : "";
     $("#nvPrevChat").style.display = canal==="push" ? "none" : "";
+    $("#nvPushEntregaHint").style.display = canal==="chat" ? "none" : "";
     const t=$("#nTitulo").value.trim(), c=$("#nCuerpo").value.trim();
     $("#nvPrevTitulo").textContent = t || "Título de la notificación";
     $("#nvPrevCuerpo").textContent = c || "Así se va a leer en el celular del jugador.";
@@ -16683,7 +17091,6 @@ async function credTabla(cual){
   }
 
   function nvPintarResumen(){
-    const canal = {push:"Push", chat:"Chat", ambos:"Push + Chat"}[nvCanalActual()];
     const esJugador = nvTabActual === "jugador";
     const quien = ($("#nvUsuarioInput").value||"").trim();
     const aud = esJugador
@@ -16696,13 +17103,17 @@ async function credTabla(cual){
       const f = $("#nFecha").value;
       cuando = f ? ("el " + f.replace("T"," ") + " hs (Argentina)") : "programado (falta la fecha)";
     }
-    $("#nvResumen").innerHTML = "Se envía por <b>"+canal+"</b> a <b>"+aud+"</b> · <b>"+cuando+"</b>";
+    const detalleCanal = nvCanalActual()==="push"
+      ? "Se guarda un push para"
+      : nvCanalActual()==="chat" ? "Se deja un mensaje de chat para" : "Se envía push y chat a";
+    $("#nvResumen").innerHTML = detalleCanal+" <b>"+aud+"</b> · <b>"+cuando+"</b>";
     /* El boton dice QUE va a pasar: "Enviar difusión" no se confunde con
        mandarle a uno. */
     const prog = $("#nProgramar").checked;
+    const accion = {push:"push",chat:"mensaje de chat",ambos:"push y chat"}[nvCanalActual()];
     $("#nOk").textContent = esJugador
-      ? (prog ? "Programar aviso" : (quien ? "Enviar a @"+quien : "Enviar aviso"))
-      : (prog ? "Programar difusión" : "Enviar difusión");
+      ? (prog ? "Programar aviso" : (quien ? `Enviar ${accion} a @${quien}` : `Enviar ${accion}`))
+      : (prog ? "Programar difusión" : `Enviar difusión por ${accion}`);
   }
 
   ["nTitulo","nCuerpo","nMensajeChat","nvDias","nFecha","nvUsuarioInput"].forEach(id=>
@@ -16801,17 +17212,19 @@ ${cuando}.
       if(d.programada_en){
         toast(`Programada — sale el ${$("#nFecha").value.replace("T"," ")} (hora Argentina)`);
       } else if(modoAud==="inactivos"){
-        toast(`Enviado a ${d.alcance} jugador${d.alcance===1?"":"es"} inactivo${d.alcance===1?"":"s"}`);
+        toast(`Aviso guardado para ${d.alcance} jugador${d.alcance===1?"":"es"} inactivo${d.alcance===1?"":"s"}. Revisá Confirmaciones en el historial.`);
       } else if(modoAud==="sin_chat"){
         /* El toast dice lo que PASO segun el canal: antes decia "esperando en
            el chat" aunque solo se hubiera mandado push. */
         const partes = [];
         if(incluyeChat) partes.push(d.alcance_chat ? `esperando en el chat de ${d.alcance_chat}` : "sin chats nuevos");
-        if(incluyePush) partes.push(d.alcance_push ? `push a ${d.alcance_push}` : "push a 0 (sin la app)");
+        if(incluyePush) partes.push(d.alcance_push ? `push guardado para ${d.alcance_push} jugador${d.alcance_push===1?"":"es"}` : "push sin destinatarios");
         toast(partes.length ? partes.join(" · ") : (d.aviso || "No había ninguno sin chat"));
+      } else if(incluyePush && !incluyeChat){
+        toast("Aviso agregado al sistema. El historial muestra si Firebase lo aceptó o si la app lo recibió; no confirma que Android lo haya mostrado.");
       } else {
         const partes = [];
-        if(incluyePush) partes.push(d.alcance ? `push a ${d.alcance} celular${d.alcance===1?"":"es"}` : "push encolado");
+        if(incluyePush) partes.push(d.alcance ? `push preparado para ${d.alcance} jugador${d.alcance===1?"":"es"}` : "push guardado para la audiencia");
         if(incluyeChat) partes.push(d.chat_alcance!=null ? `chat en ${d.chat_alcance} conversaci${d.chat_alcance===1?"ón":"ones"}` : "chat enviado");
         toast(partes.join(" · ") || "Enviado");
       }
@@ -16934,7 +17347,7 @@ ${cuando}.
       const pctE = e.creadas ? Math.round(e.con_entrega*100/e.creadas) : 0;
       ce.querySelector(".v").textContent = pctE + "%";
       ce.querySelector(".sub").textContent =
-        `${nf.format(e.con_entrega)} de ${nf.format(e.creadas)} llegaron · ${nf.format(e.leidas)} leídas`;
+        `${nf.format(e.con_entrega)} de ${nf.format(e.creadas)} confirmados por Firebase o la app · ${nf.format(e.leidas)} leídas`;
     }
 
     // ---------- 5. la campaña ----------
@@ -17081,15 +17494,14 @@ ${cuando}.
            una constante nuestra, y escaparla imprimia el codigo del icono
            como texto (el "inentendible" de la captura de Nahuel). Lo que si
            se escapa siempre es lo que escribio una persona (titulo/cuerpo). */
-        /* CREAR NO ES LLEGAR. Arriba figura a cuántos se les encoló; esto
-           dice a cuántos celulares se les ENTREGÓ de verdad. La push se
-           entrega por dispositivo cuando la app sondea, así que un envío a
-           600 personas sin app entrega cero -- y hasta hoy eso se veía
-           igual que un envío exitoso. Pasó con la fidelización. */
+        /* Esta marca mezcla dos comprobaciones: Firebase aceptó el push
+           directo o la app recogió el aviso al sondear. No prueba que Android
+           lo haya mostrado en pantalla; decir "entregada" sin aclararlo
+           llevaba al operador a creer que el jugador ya la había visto. */
         const ent = it.entregadas|0, lei = it.leidas|0;
         const entTxt = ent === 0
-          ? `<span class="nv-entrega cero" title="No le llegó a ningún celular. Puede ser que nadie del destino tenga la app, o que no hayan abierto la app todavía.">sin entregar</span>`
-          : `<span class="nv-entrega" title="Celulares a los que la app ya se la entregó. Los que leyeron: ${nf.format(lei)}.">${nf.format(ent)} entregada${ent===1?"":"s"}${lei ? " · "+nf.format(lei)+" leída"+(lei===1?"":"s") : ""}</span>`;
+          ? `<span class="nv-entrega cero" title="Todavía no hay confirmación de Firebase ni de que la app haya recogido el aviso.">sin confirmación</span>`
+          : `<span class="nv-entrega" title="Firebase aceptó el envío o la app recogió el aviso. Esto no confirma que Android lo haya mostrado. Leídas por la app: ${nf.format(lei)}.">${nf.format(ent)} confirmada${ent===1?"":"s"}${lei ? " · "+nf.format(lei)+" leída"+(lei===1?"":"s") : ""}</span>`;
         return `<div class="nv-hist-item">
           <div class="nv-hist-info">
             <div class="nv-hist-titulo">${esc(it.titulo)} ${entTxt}</div>

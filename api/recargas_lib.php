@@ -109,21 +109,10 @@ const RL_BONO_BIENVENIDA_ORIGEN = 'bono50';
 const RL_UMBRAL_NOMBRE = 0.72;
 const RL_MARGEN_NOMBRE = 0.15;
 
-// Datos de la cuenta donde el usuario transfiere (los muestra el chatbot).
-// RESPALDO DE ULTIMA INSTANCIA, no la fuente. La cuenta real de cada cliente
-// vive en goldpaw_control.clientes (cobro_alias/cobro_cbu/cobro_titular, se
-// cargan desde el panel del dueño) y la lee rl_cuenta_cobro(). Estas
-// constantes solo aparecen si ese lookup falla Y no hay nada cargado --
-// editar este archivo en el VPS no sirve: el deploy lo pisa en cada corrida.
-// Cuenta del dueño (Cencosud). El colector escucha los avisos de esa cuenta
-// en nahuelherrera1997@gmail.com (carpeta "pagos", remitente de Cencosud con
-// DKIM) -- ver colector/config.json. Si algun dia queda sin alias, va vacio:
-// vacio significa "no compartir alias", nunca inventar uno.
-const RL_ALIAS   = 'ganamos1010';
-const RL_CBU     = '0000184305000041593023';
-const RL_TITULAR = 'Herrera Facundo Nahuel';
-// El respaldo global pertenece exclusivamente al CRM dueño.
-const RL_OWNER_CLIENT_ID = 8;
+// No hay una cuenta de cobro global ni fallback de la plataforma. Cada tenant
+// debe tener su propia billetera sincronizada desde Ganamos o configurada en
+// goldpaw_control.clientes. Si no hay datos para ese tenant, se devuelve vacío
+// y el flujo debe pedir configuración; nunca se hereda la cuenta de Nahuel.
 // ==========================================================================
 
 /**
@@ -379,19 +368,16 @@ function rl_cuenta_cobro(): array
         return $delPanel;
     }
 
-    // El respaldo global solo corresponde al CRM dueño. Un tenant sin
-    // billetera propia debe quedar sin datos de cobro, nunca heredar otra.
     $c = rl_cliente_actual();
-    $esDueno = $c !== null && (int)($c['id'] ?? 0) === RL_OWNER_CLIENT_ID;
 
     // id=0 es el sentinel de "la principal" (nunca choca con un id real de
     // cobro_cuentas, que es AUTO_INCREMENT desde 1) -- lo usa rl_cuenta_elegida()
     // para saber si cobro_fija_id=NULL se refiere a esta cuenta.
     $cta = [
         'id' => 0,
-        'alias' => $esDueno ? RL_ALIAS : '',
-        'cbu' => $esDueno ? RL_CBU : '',
-        'titular' => $esDueno ? RL_TITULAR : '',
+        'alias' => '',
+        'cbu' => '',
+        'titular' => '',
     ];
     if ($c) {
         if (trim((string)($c['cobro_alias'] ?? ''))   !== '') { $cta['alias']   = trim((string)$c['cobro_alias']); }

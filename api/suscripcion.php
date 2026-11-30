@@ -70,7 +70,7 @@ function config_plataforma_get(PDO $ctl, string $clave, string $default = ''): s
 }
 
 $ctl = control_pdo();
-$st  = $ctl->prepare("SELECT id, saldo_usd, costo_diario_usd, suscripcion_estado FROM clientes WHERE db_nombre = ? AND estado = 'activo' LIMIT 1");
+$st  = $ctl->prepare("SELECT id, saldo_usd, costo_diario_usd, suscripcion_estado, COALESCE(suscripcion_exenta,0) AS suscripcion_exenta FROM clientes WHERE db_nombre = ? AND estado = 'activo' LIMIT 1");
 $st->execute([$GLOBALS['TENANT_DB'] ?? '']);
 $cliente = $st->fetch();
 if (!$cliente) { salir(['ok' => false, 'error' => 'cliente no resuelto'], 500); }
@@ -79,6 +79,7 @@ $clienteId = (int)$cliente['id'];
 $accion    = $_SERVER['REQUEST_METHOD'] === 'GET' ? (string)($_GET['accion'] ?? '') : '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'estado') {
+    $exenta = (int)$cliente['suscripcion_exenta'] === 1;
     $blue = dolar_blue() ?? (float)config_plataforma_get($ctl, 'TC_ARS_USD_FALLBACK', '1000');
     $costoDiario = (float)$cliente['costo_diario_usd'];
     $dias = $costoDiario > 0 ? (float)$cliente['saldo_usd'] / $costoDiario : 0;
@@ -94,6 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'estado') {
 
     salir([
         'ok' => true,
+        'exenta' => $exenta,
         'saldo_usd' => (float)$cliente['saldo_usd'],
         'suscripcion_estado' => $cliente['suscripcion_estado'],
         'dias_restantes' => round($dias, 1),
@@ -119,6 +121,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accionPost = (string)($body['accion'] ?? '');
 
     if ($accionPost === 'crear_preference') {
+        if ((int)$cliente['suscripcion_exenta'] === 1) {
+            salir(['ok' => false, 'error' => 'Esta cuenta tiene acceso indefinido y no requiere pagos por Mercado Pago.'], 403);
+        }
         $plan = (string)($body['plan'] ?? '');
         if (!in_array($plan, ['quincena', 'mes'], true)) {
             salir(['ok' => false, 'error' => 'plan inválido'], 422);

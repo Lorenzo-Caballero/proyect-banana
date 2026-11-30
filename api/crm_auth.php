@@ -300,8 +300,7 @@ if (!function_exists('operador_login')) {
         _crm_sesion_iniciar();
 
         $cache = $_SESSION['saldo_plataforma_cache'] ?? null;
-        if (is_array($cache) && ($cache['exp'] ?? 0) > time()) {
-            if ($cache['bloqueado']) { _crm_cortar_sin_saldo($cache['mensaje'] ?? ''); }
+        if (is_array($cache) && ($cache['exp'] ?? 0) > time() && empty($cache['bloqueado'])) {
             return;
         }
 
@@ -313,10 +312,10 @@ if (!function_exists('operador_login')) {
                 cfg('DB_USER'), cfg('DB_PASS'),
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
             );
-            $st = $ctl->prepare("SELECT suscripcion_estado FROM clientes WHERE db_nombre = ? AND estado = 'activo' LIMIT 1");
+            $st = $ctl->prepare("SELECT suscripcion_estado, COALESCE(suscripcion_exenta,0) AS suscripcion_exenta FROM clientes WHERE db_nombre = ? AND estado = 'activo' LIMIT 1");
             $st->execute([$GLOBALS['TENANT_DB'] ?? '']);
-            $estado = $st->fetchColumn();
-            if ($estado === 'sin_saldo') {
+            $suscripcion = $st->fetch(PDO::FETCH_ASSOC);
+            if (empty($suscripcion['suscripcion_exenta']) && ($suscripcion['suscripcion_estado'] ?? '') === 'sin_saldo') {
                 $bloqueado = true;
                 $mensaje   = 'La suscripción de este CRM está sin saldo. Recargá desde "Mi suscripción" para reactivar el acceso.';
             }

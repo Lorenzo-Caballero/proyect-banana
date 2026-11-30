@@ -26,15 +26,15 @@ function chequear(string $que, bool $cond, string $detalle = ''): void {
 $pago = [
     'monto'     => '1000.47',
     'alias'     => 'mi.alias.mp',
-    'cbu'       => '0000184305000041593023',
-    'titular'   => 'Herrera Facundo Nahuel',
+    'cbu'       => '0000000000000000000000', // dato ficticio de prueba
+    'titular'   => 'Titular de Prueba',
     'vence_min' => 45,
 ];
 
 echo "\n=== El modelo se olvido los datos (el bug reportado) ===\n";
 $b = chatbot_bloque_pago($pago, 'Listo, transferí y te cargo las fichas.');
 chequear('agrega el bloque',            $b !== '');
-chequear('lleva el CBU completo',       strpos($b, '0000184305000041593023') !== false, $b);
+chequear('lleva el CBU completo',       strpos($b, '0000000000000000000000') !== false, $b);
 chequear('lleva el alias',              strpos($b, 'mi.alias.mp') !== false);
 chequear('lleva el titular',            strpos($b, 'Herrera Facundo Nahuel') !== false);
 chequear('el monto va CON centavos',    strpos($b, '1.000,47') !== false, $b);
@@ -42,7 +42,7 @@ chequear('avisa el vencimiento',        strpos($b, '45 minutos') !== false);
 
 echo "\n=== El modelo SI los puso: no duplicar ===\n";
 chequear('detecta el CBU tal cual',
-    chatbot_bloque_pago($pago, 'Transferí $1000,47 al CBU 0000184305000041593023') === '');
+    chatbot_bloque_pago($pago, 'Transferí $1000,47 al CBU 0000000000000000000000') === '');
 chequear('detecta el CBU con espacios',
     chatbot_bloque_pago($pago, 'CBU: 0000 1843 0500 0041 5930 23') === '');
 chequear('detecta el CBU con puntos',
@@ -56,9 +56,9 @@ echo "\n=== Un CBU PARECIDO no cuenta como puesto ===\n";
 // Si el modelo transcribio mal el CBU, el bloque correcto TIENE que salir
 // igual: es exactamente el caso en que la plata se iria a otra cuenta.
 chequear('CBU con un digito cambiado -> agrega el bloque bueno',
-    chatbot_bloque_pago($pago, 'CBU: 0000184305000041593024') !== '');
+    chatbot_bloque_pago($pago, 'CBU: 0000000000000000000001') !== '');
 chequear('CBU truncado -> agrega el bloque bueno',
-    chatbot_bloque_pago($pago, 'CBU: 00001843050000') !== '');
+    chatbot_bloque_pago($pago, 'CBU: 00000000000000') !== '');
 
 echo "\n=== Sin datos de cuenta no inventa nada ===\n";
 chequear('sin alias ni CBU devuelve vacio',

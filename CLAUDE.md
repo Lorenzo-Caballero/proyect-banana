@@ -1076,7 +1076,7 @@ cliente vive en `goldpaw_control.clientes`, lo del código es el respaldo.**
 | Qué | Columna en `clientes` | Lo carga | Respaldo si falta |
 |---|---|---|---|
 | Credenciales del agente en ganamos | `agente_usuario` / `agente_password` | **el CLIENTE**, desde su CRM (Configuración → Integración con ganamos, `crm_integracion.php`, solo admin) | no hay: sin ellas no hay bot, y su CRM se lo avisa |
-| Cuenta de cobro | `cobro_alias`/`cbu`/`titular` + `cobro_cuentas` | **el CLIENTE**, desde su CRM (Cómo cobro, `crm_cobro.php`) | las constantes `RL_*` de `recargas_lib.php` |
+| Cuenta de cobro | `cobro_alias`/`cobro_cbu`/`cobro_titular` + `cobro_cuentas` | **el CLIENTE**, desde su CRM (Cómo cobro, `crm_cobro.php`) | ninguno: sin cuenta propia no se muestra ni se hereda otra |
 | Cuántos coins vale un peso | `coins_por_peso` | **el CLIENTE**, desde su CRM (Cómo cobro) | `RL_COINS_POR_PESO` |
 | Clave de IA del chatbot | `ia_key` (migración 07 del control) | nadie: el panel no la pide | `ANTHROPIC_API_KEY` global |
 | Acceso al CRM (operador admin) | `crm_usuario` / `crm_password_hash` (migración 08) | panel del dueño, en el alta | botón «Operadores» del panel |
@@ -1093,10 +1093,10 @@ cliente vive en `goldpaw_control.clientes`, lo del código es el respaldo.**
 > lo que el cliente cargó.
 
 Los resuelven `rl_cuenta_cobro()`, `rl_coins_por_peso()` e `ia_key_anthropic()`
-(`api/ia_key.php`). **Todos degradan HACIA ARRIBA**: si el plano de control no
-responde, se usa el valor global y el sistema sigue andando. Nunca al revés —
-quedarse sin chatbot o sin poder crear una recarga porque una base secundaria
-no contesta sería cambiar un problema chico por uno grande.
+(`api/ia_key.php`). **Las cuentas bancarias no tienen fallback global**: si el
+plano de control no responde o el tenant no tiene una cuenta propia, se devuelve
+vacío y nunca se comparte la cuenta de otro cliente. El valor global de
+`RL_COINS_POR_PESO` sigue siendo el respaldo para la conversión de fichas.
 
 > **La clave de IA es LA MISMA para todos los clientes** (15/09/2026): la
 > `ANTHROPIC_API_KEY` global del server, la que ya usa `ganamoscrm.online`. El
@@ -1104,10 +1104,9 @@ no contesta sería cambiar un problema chico por uno grande.
 > override sin UI — si algún día un cliente necesita clave propia se carga en
 > la base y `ia_key_anthropic()` ya la prefiere — pero hoy está vacía en todos.
 
-> **Las constantes `RL_ALIAS` / `RL_CBU` / `RL_TITULAR` / `RL_COINS_POR_PESO` de
-> `recargas_lib.php` NO son la fuente.** Editarlas en el VPS no sirve: el deploy
-> pisa el archivo, y de todas formas la fila del cliente les gana. Son el último
-> recurso para que un control caído no frene una recarga.
+> **`recargas_lib.php` no contiene alias, CBU ni titular globales.** Un tenant
+> sin cuenta configurada debe pedir que la carguen en su CRM; nunca hereda datos
+> bancarios de la raíz ni de otro tenant.
 
 > **`clientes.bot_api_key` se genera y se guarda, pero hoy NO SE USA.**
 > `exigir_api_key()` compara contra la `BOT_API_KEY` **global** y el tenant lo
@@ -1145,3 +1144,14 @@ propio), y quién resuelve qué:
 > pertenece a UN cliente a la vez — el último link de entrada que validó gana.
 > Es la naturaleza del path-tenant una vez que el SPA pisa la URL; el cliente
 > que necesite aislamiento total va con dominio propio.
+
+
+## Separación de tenants — cambio operativo 03/11/2026
+
+- `ganamoscrm` es el plano raíz/admin: sin credenciales de Ganamos y conectado a `gp_admin`, que no contiene jugadores. Sus bots raíz antiguos se retiraron; `/panel` sigue usando `goldpaw_control`.
+- El dueño usa el CRM como cliente normal en `https://ganamoscrm.online/nahuel/crm.html`, tenant `nahuel`, base `gp_nahuel`. Se trasladaron allí las credenciales desde el tenant raíz, el acceso de operador y la configuración del CRM. El padrón inicial copió solo los 3.255 jugadores vistos por el sincronizador en los últimos 7 días; no coincidía ningún ID ni usuario con `gp_leandro`.
+- `leandro` (`/oromaris`) y `ganamos` (`/ganamos`) se mantienen como dos tenants separados, porque el dueño indicó que ambos son suyos. Sus bases siguen siendo `gp_leandro` y `gp_ganamos`; cada contenedor activo usa el endpoint, usuario y clave del tenant correspondiente.
+- Las comprobaciones de enrutamiento del 03/11 devolvieron cuatro bases diferentes: raíz `gp_admin` (0 usuarios), Nahuel `gp_nahuel` (3.255), Leandro `gp_leandro` (14.120) y Ganamos `gp_ganamos` (17.294). Las bases activas tienen un solo tenant propietario.
+- La base anterior del tenant raíz no está asignada a ningún tenant; queda archivada en el servidor. Respaldo previo a la migración, restringido a root: `/root/goldpaw-backups/tenant-isolation-20261103/`.
+- Se retiraron los contenedores raíz antiguos y los contenedores detenidos de tenants obsoletos; se borraron sus archivos de sesión, sin borrar los volúmenes de datos. Los tenants `test` y `cleinte3` siguen inactivos y no tienen workers.
+- La bandeja de Peticiones en `landing/crm.html` recibió filtros de ID, jugador, tipo y fecha; filas abiertas separadas del historial; filtro por defecto «Todos» y actualización automática. Se desplegó el archivo desde una copia de la versión que estaba en el VPS, preservando cambios ajenos al apartado.

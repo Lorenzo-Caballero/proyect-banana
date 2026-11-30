@@ -46,6 +46,7 @@ echo "=== 3. campo_num: saca el numero del salud JSON ==="
 chk "altas_en_cola" "$(campo_num altas_en_cola '{"altas_en_cola":7,"mas_vieja_min":40}')" "7"
 chk "mas_vieja_min" "$(campo_num mas_vieja_min '{"altas_en_cola":7,"mas_vieja_min":40}')" "40"
 chk "campo ausente" "$(campo_num no_existe   '{"altas_en_cola":7}')" ""
+chk "campo null" "$(campo_num mas_vieja_min '{"mas_vieja_min":null}')" ""
 
 echo "=== 4. cooldown: frena una segunda rotacion inmediata ==="
 MARCA="$TMP/marca"; COOLDOWN_MIN=20

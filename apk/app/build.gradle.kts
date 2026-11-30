@@ -66,13 +66,16 @@ android {
         //        avisos de plata, al jugador que le molestaban solo le quedaba
         //        silenciar la app entera -- y ahi perdia tambien el bono, la
         //        recarga y la respuesta del chat.
+        //   1.10 muestra el payload FCM cuando la app está abierta. Antes el
+        //        server podía marcarlo entregado y el sondeo ya no encontraba
+        //        nada que mostrar.
         //
         // EL versionCode HAY QUE SUBIRLO SIEMPRE, y es facil de olvidar porque
         // el build sale igual: Android NO instala encima de una version
         // instalada si el numero no es mayor. El jugador toca "instalar", no
         // pasa nada, y no hay ningun error que lo explique.
-        versionCode = 10
-        versionName = "1.9"
+        versionCode = 11
+        versionName = "1.10"
     }
 
     signingConfigs {

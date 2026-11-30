@@ -3138,7 +3138,15 @@ function ia_chat(string $key, array $mensajes, array $tools): array
             . '; pruebo los respaldos');
 
     // 1) Otros modelos Qwen: mismo endpoint, misma key, mismo contexto y tools.
-    $alternos = array_values(array_filter(array_map('trim',
+    $detalleQwen = strtolower((string)($r['data']['error']['message'] ?? '') . ' '
+        . (string)($r['raw'] ?? ''));
+    $cuotaQwenAgotada = str_contains($detalleQwen, 'quota')
+        || str_contains($detalleQwen, 'exhausted')
+        || str_contains($detalleQwen, 'insufficient_quota');
+    // Si el proveedor confirma que se agotó la cuota, cambiar de modelo Qwen
+    // no puede resolverlo y solo agrega demoras. Saltar directamente a Cohere;
+    // Qwen sigue disponible para el lector de comprobantes si se repone cuota.
+    $alternos = $cuotaQwenAgotada ? [] : array_values(array_filter(array_map('trim',
         explode(',', (string)cfg('QWEN_FALLBACK', QWEN_FALLBACK_DEF)))));
     foreach ($alternos as $alt) {
         if ($alt === '' || strcasecmp($alt, $modelo) === 0) { continue; }

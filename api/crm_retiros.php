@@ -88,6 +88,86 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             salir(['ok' => true, 'cantidad' => $n]);
         }
 
+        if ($accion === 'historial') {
+            /* Solo solicitudes resueltas. La tabla del panel conserva tanto
+               abiertas como cerradas; acciones_saldo conserva los retiros del
+               chat. Se exponen como fuentes distintas para no confundir qué
+               se resolvió en Ganamos y qué pasó por el bot del CRM. */
+            $limit = max(1, min(100, (int)($_GET['limit'] ?? 100)));
+            $offset = max(0, (int)($_GET['offset'] ?? 0));
+            $q = trim((string)($_GET['q'] ?? ''));
+            $items = [];
+            $total = 0;
+
+            $whereA = "tipo='retirar' AND estado IN ('hecha','cancelada')";
+            $paramsA = [];
+            if ($q !== '') {
+                $whereA .= ' AND (usuario LIKE ? OR CAST(id AS CHAR) = ?)';
+                $paramsA = ['%' . $q . '%', $q];
+            }
+            $ca = $pdo->prepare("SELECT COUNT(*) FROM acciones_saldo WHERE $whereA");
+            $ca->execute($paramsA);
+            $total += (int)$ca->fetchColumn();
+            $sa = $pdo->prepare(
+                "SELECT id, usuario, monto, estado, motivo, mensaje, creada_en,
+                        ejecutada_en AS resuelta_en
+                   FROM acciones_saldo WHERE $whereA
+                  ORDER BY COALESCE(ejecutada_en, creada_en) DESC, id DESC
+                  LIMIT $limit OFFSET $offset"
+            );
+            $sa->execute($paramsA);
+            foreach ($sa->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $items[] = [
+                    'id' => (int)$r['id'], 'usuario' => (string)$r['usuario'],
+                    'monto' => (float)$r['monto'], 'estado' => (string)$r['estado'],
+                    'motivo' => (string)($r['motivo'] ?? ''),
+                    'detalle' => (string)($r['mensaje'] ?? ''),
+                    'creada_en' => (string)$r['creada_en'],
+                    'resuelta_en' => (string)($r['resuelta_en'] ?? ''),
+                    'del_juego' => false,
+                ];
+            }
+
+            $whereP = "estado='cerrado'";
+            $paramsP = [];
+            if ($q !== '') {
+                $whereP .= ' AND (username LIKE ? OR CAST(request_id AS CHAR) = ?)';
+                $paramsP = ['%' . $q . '%', $q];
+            }
+            try {
+                $cp = $pdo->prepare("SELECT COUNT(*) FROM retiros_panel WHERE $whereP");
+                $cp->execute($paramsP);
+                $total += (int)$cp->fetchColumn();
+                $sp = $pdo->prepare(
+                    "SELECT request_id, username, monto, titular, destino,
+                            primera_vez, actualizada_en
+                       FROM retiros_panel WHERE $whereP
+                      ORDER BY COALESCE(actualizada_en, primera_vez) DESC, request_id DESC
+                      LIMIT $limit OFFSET $offset"
+                );
+                $sp->execute($paramsP);
+                foreach ($sp->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $items[] = [
+                        'id' => (int)$r['request_id'], 'usuario' => (string)$r['username'],
+                        'monto' => (float)$r['monto'], 'estado' => 'cerrado_panel',
+                        'motivo' => '', 'detalle' => (string)($r['titular'] ?? ''),
+                        'creada_en' => (string)$r['primera_vez'],
+                        'resuelta_en' => (string)($r['actualizada_en'] ?? ''),
+                        'del_juego' => true,
+                    ];
+                }
+            } catch (Throwable $e) {
+                // La migración 64 puede no existir en instalaciones antiguas.
+                error_log('crm_retiros historial: sin retiros_panel: ' . $e->getMessage());
+            }
+            usort($items, static fn($a, $b) => strcmp(
+                (string)($b['resuelta_en'] ?: $b['creada_en']),
+                (string)($a['resuelta_en'] ?: $a['creada_en'])
+            ));
+            salir(['ok' => true, 'items' => $items, 'total' => $total,
+                   'has_more' => ($offset + $limit) < $total]);
+        }
+
         if ($accion === 'listar') {
             $estado = (string)($_GET['estado'] ?? '');
             $q      = trim((string)($_GET['q'] ?? ''));
@@ -140,8 +220,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                         TIMESTAMPDIFF(MINUTE, creada_en, NOW()) AS espera_min $colsHg
                    FROM acciones_saldo
                   WHERE " . implode(' AND ', $where) . "
-                  ORDER BY creada_en DESC
-                  LIMIT 200"
+                  ORDER BY creada_en DESC"
             );
             $st->execute($params);
             $items = array_map(function ($r) {
@@ -234,7 +313,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                            FROM retiros_panel
                           WHERE estado = 'abierto'
                             AND (? = '' OR username LIKE ?)
-                          ORDER BY primera_vez DESC LIMIT 100"
+                          ORDER BY primera_vez DESC"
                     );
                     $stRP->execute([$q, '%' . $q . '%']);
                     foreach ($stRP->fetchAll(PDO::FETCH_ASSOC) as $r) {

@@ -234,7 +234,7 @@
     <div class="head">
       <div>
         <h2>Tus clientes</h2>
-        <p class="sub">Cada cliente = un agente de ganamos con su propia URL, su cobro y sus jugadores.</p>
+        <p class="sub">Paquete contratado, forma de facturación y estado de cada cliente.</p>
       </div>
       <div style="display:flex;gap:10px">
         <button class="btn" id="btnHgConfig" style="background:var(--card2);border:1px solid var(--line);color:var(--tx)">
@@ -243,7 +243,7 @@
         </button>
         <button class="btn" id="btnMpConfig" style="background:var(--card2);border:1px solid var(--line);color:var(--tx)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-          Cobro (MercadoPago)
+          Configurar suscripciones
         </button>
         <!-- Esta pantalla administra únicamente la landing propia de Ganamos.
              Cada comprador configura la suya desde su CRM o desde /replica/configurar.html. -->
@@ -261,7 +261,7 @@
     <div class="tbl-wrap">
       <table>
         <thead><tr>
-          <th>Cliente</th><th>Enlaces</th><th>Cobro</th><th>Coins/peso</th><th>Estado</th><th>Suscripción</th><th></th>
+          <th>Cliente</th><th>Plataforma</th><th>Paquete / cómo se factura</th><th>Enlaces</th><th>Cuenta para retiros</th><th>Coins/peso</th><th>Estado</th><th>Acceso / saldo</th><th></th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -299,6 +299,13 @@
     </select>
     <div class="hint"><span>El cliente CRM configura sus datos desde su CRM. El comprador del producto Landing usa un portal aparte para conectar su panel Ganamos y su WhatsApp, sin recibir acceso al CRM.</span></div>
 
+    <label style="margin-top:18px">Plataforma de juego *</label>
+    <select id="fPlataforma" class="field">
+      <option value="ganamos_online">Ganamos Online</option>
+      <option value="ganamos_vip">GanamosVIP · entorno de prueba</option>
+    </select>
+    <div class="hint" id="fPlataformaHint"><span>GanamosVIP se aprovisiona aislado y mantiene sus automatizaciones pausadas hasta terminar la validación de su conector.</span></div>
+
     <!-- Modo del CRM. Solo aplica al producto CRM; la landing no tiene chat,
          así que se esconde con fProducto. -->
     <div id="fModoIaBox" style="margin-top:18px">
@@ -311,6 +318,7 @@
       <div class="hint" id="fModoHint" style="margin-top:8px"><span></span></div>
     </div>
     <div id="fModoIaNoDisponible" class="hint hide" style="margin-top:18px"><span>Los modos asistido y solo bandeja no están habilitados todavía. Aplicá las migraciones 16 y 17 del panel; mientras tanto, los CRM nuevos quedan en modo completo.</span></div>
+    <div id="fCobroResumen" style="margin-top:12px;padding:13px 15px;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;background:var(--card2)"></div>
 
     <label>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z"/></svg>
@@ -589,6 +597,7 @@
       <div class="hint" id="edModoHint" style="margin-top:8px"><span></span></div>
     </div>
     <div id="edModoIaNoDisponible" class="hint hide" style="margin-top:18px"><span>Este panel aún no tiene aplicadas las migraciones 16 y 17. No se puede cambiar el modo hasta que estén instaladas.</span></div>
+    <div id="edCobroResumen" style="margin-top:12px;padding:13px 15px;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;background:var(--card2)"></div>
 
     <!-- Credenciales del agente y cuenta de cobro: las gestiona el cliente
          desde su CRM (ver el comentario en el modal de alta). -->
@@ -832,7 +841,7 @@
       var lands=d.landings.length?d.landings.map(function(l){return '<li>'+esc(l.nombre)+' · '+esc(l.bono_pct)+'% bienvenida</li>';}).join(""):'<li>Sin campañas activas encontradas</li>';
       var aliases=(res.j.rutas_anteriores||[]).length?'<div class="creado"><b>Enlaces anteriores que siguen funcionando</b><ul>'+res.j.rutas_anteriores.map(function(r){return '<li><a href="https://'+esc(c.dominio)+'/'+esc(r)+'/" target="_blank" rel="noopener">/'+esc(r)+'/</a></li>';}).join('')+'</ul></div>':'';
         ov.innerHTML='<div class="modal" style="max-width:760px"><div class="modal-head"><div><h3>'+esc(c.nombre)+'</h3><p class="sub">Enlaces y diagnóstico de solo lectura</p></div></div>'+links+
-          '<div class="creado"><b>Estado de la cuenta</b><dl><dt>CRM</dt><dd>'+esc(c.estado)+'</dd><dt>Ruta pública</dt><dd>'+esc(c.dominio)+(Number(c.path_tenant)?'/'+esc(c.ruta_slug||c.slug):'')+'</dd><dt>Identificador interno</dt><dd>'+esc(c.slug)+'</dd><dt>Provisionamiento</dt><dd>'+ (Number(c.aprovisionado)?'completado':'pendiente')+' '+esc(c.aprov_detalle||'')+'</dd><dt>Base del cliente</dt><dd>'+esc(d.base_datos)+'</dd><dt>Chatbot IA</dt><dd>'+ (d.chatbot_activo===null?'sin dato':d.chatbot_activo?'activo':'inactivo')+'</dd><dt>Creado</dt><dd>'+esc(c.creado)+'</dd></dl><p class="sub">Nombre, notas y ruta pública se editan con «Editar». El identificador interno y la base quedan fijos para conservar el aislamiento.</p><div><b>Notas</b><br>'+esc(c.notas||'Sin notas')+'</div></div>'+
+          '<div class="creado"><b>Estado de la cuenta</b><dl><dt>CRM</dt><dd>'+esc(c.estado)+'</dd><dt>Plataforma de juego</dt><dd>'+esc(c.plataforma_juego==='ganamos_vip'?'GanamosVIP · conector en validación':'Ganamos Online')+'</dd><dt>Ruta pública</dt><dd>'+esc(c.dominio)+(Number(c.path_tenant)?'/'+esc(c.ruta_slug||c.slug):'')+'</dd><dt>Identificador interno</dt><dd>'+esc(c.slug)+'</dd><dt>Provisionamiento</dt><dd>'+ (Number(c.aprovisionado)?'completado':'pendiente')+' '+esc(c.aprov_detalle||'')+'</dd><dt>Base del cliente</dt><dd>'+esc(d.base_datos)+'</dd><dt>Chatbot IA</dt><dd>'+ (d.chatbot_activo===null?'sin dato':d.chatbot_activo?'activo':'inactivo')+'</dd><dt>Creado</dt><dd>'+esc(c.creado)+'</dd></dl><p class="sub">Nombre, notas y ruta pública se editan con «Editar». El identificador interno y la base quedan fijos para conservar el aislamiento.</p><div><b>Notas</b><br>'+esc(c.notas||'Sin notas')+'</div></div>'+
         aliases+'<div class="creado"><b>Operadores CRM</b><ul>'+ops+'</ul></div><div class="creado"><b>Campañas activas</b><ul>'+lands+'</ul></div>'+
         '<div class="row-btns"><button class="btn ghost" id="detalleCerrar">Cerrar</button></div></div>';
       ov.classList.add("on");
@@ -909,23 +918,32 @@
         var domTxt = Number(c.path_tenant) ? (c.dominio + "/" + ruta) : c.dominio;
         var domUrl = "https://" + domTxt + "/crm.html";
         var esSoloLanding = c.producto === "landing";
+        var esVip = c.plataforma_juego === "ganamos_vip";
         var linkAcceso = esSoloLanding
           ? '<a class="dom" href="https://' + esc(c.dominio) + '/replica/configurar.html" target="_blank" rel="noopener">Portal landing</a>'
-          : '<a class="dom" href="' + esc(domUrl) + '" target="_blank" rel="noopener">CRM</a><br><a class="dom" href="https://' + esc(domTxt) + '/" target="_blank" rel="noopener">Ganamos</a>';
+          : '<a class="dom" href="' + esc(domUrl) + '" target="_blank" rel="noopener">CRM</a><br><a class="dom" href="' + esc(esVip ? 'https://ganamosvip.com/' : ('https://' + domTxt + '/')) + '" target="_blank" rel="noopener">' + (esVip ? 'GanamosVIP' : 'Ganamos') + '</a>';
         var susEstado = c.suscripcion_estado || "trial";
         var susClase = susEstado === "activa" ? "activo" : (susEstado === "sin_saldo" ? "baja" : "pausado");
         var susTxt = susEstado === "sin_saldo" ? "sin saldo" : susEstado;
-        var saldoTxt = "$" + Number(c.saldo_usd||0).toFixed(2) + " USD";
-        // El modo se marca solo cuando NO es el default (completo), para no
-        // ensuciar la lista: "Asistido" o "Solo bandeja".
-        var modoTxt = esSoloLanding ? "Solo landing"
-          : (Number(c.crm_con_ia) === 0 ? "CRM sin IA"
-             : (Number(c.recarga_auto) === 0 ? "Asistido" : ""));
-        var etiqueta = modoTxt ? '<br><span style="font-size:11px;color:var(--faint)">'+modoTxt+'</span>' : '';
+        var paquete = etiquetaPaquete(c);
+        var plataformaTxt = c.plataforma_juego === "ganamos_vip" ? "GanamosVIP" : "Ganamos Online";
+        var plataformaHtml = '<b>'+esc(plataformaTxt)+'</b>'+
+          (c.plataforma_juego === "ganamos_vip" ? '<br><span style="font-size:11px;color:var(--warn)">Conector en validación</span>' : '');
+        var cobroEsperado = modeloCobroPaquete(c.producto, c.crm_con_ia, c.recarga_auto);
+        var cobroActual = c.cobro_modelo || "suscripcion";
+        var saldoTxt = cobroActual === "transaccion"
+          ? "$" + Number(c.creditos_ars||0).toFixed(2) + " ARS en créditos"
+          : "US$" + Number(c.saldo_usd||0).toFixed(2) + " de saldo";
+        var desajusteCobro = cobroActual !== cobroEsperado;
+        var cobroLinea = textoCobro(c.producto, c.crm_con_ia, c.recarga_auto, c.costo_diario_usd);
+        var cobroHtml = '<b>'+esc(paquete)+'</b><br><span style="font-size:12px;color:var(--tx)">'+esc(cobroLinea)+'</span>'+
+          (desajusteCobro ? '<br><span class="pill baja" style="margin-top:5px">Hoy: '+esc(textoModelo(cobroActual,c.costo_diario_usd))+' · revisar</span>' : '');
         tr.innerHTML =
-          '<td><button class="client-detail" data-id="'+esc(c.id)+'">'+esc(c.nombre)+'</button>'+etiqueta+'</td>'+
+          '<td><button class="client-detail" data-id="'+esc(c.id)+'">'+esc(c.nombre)+'</button></td>'+
+          '<td>'+plataformaHtml+'</td>'+
+          '<td>'+cobroHtml+'</td>'+
           '<td>'+linkAcceso+'</td>'+
-          '<td>'+esc(c.cobro_alias||"—")+'</td>'+
+          '<td>'+esc(c.cobro_alias||"Sin configurar")+'</td>'+
           '<td>'+esc(c.coins_por_peso)+'</td>'+
           '<td><span class="pill '+esc(c.estado)+'">'+esc(c.estado)+'</span></td>'+
           '<td><span class="pill '+susClase+'">'+esc(susTxt)+'</span><br><span style="font-size:11.5px;color:var(--faint)">'+esc(saldoTxt)+'</span></td>'+
@@ -963,6 +981,8 @@
   var edId = 0;
   var edPathTenant = false;
   var edTieneModoIa = false;
+  var edCobroOriginal = "suscripcion";
+  var edPaqueteOriginal = "";
 
   function botonEditar(c){
     var b = document.createElement("button");
@@ -987,6 +1007,8 @@
       if (res.status === 401){ salir(); return; }
       if (!res.j || !res.j.ok){ $("edMsg").className="msg err"; $("edMsg").textContent = "no pude leer el cliente"; return; }
       var d = res.j.cliente || {};
+      edCobroOriginal = d.cobro_modelo || "suscripcion";
+      edPaqueteOriginal = modeloCobroPaquete(d.producto, d.crm_con_ia, d.recarga_auto);
       $("edNombre").value = d.nombre || "";
       $("edNotas").value  = d.notas || "";
       $("edRutaBox").classList.toggle("hide", !edPathTenant);
@@ -1001,6 +1023,8 @@
       $("edModoIaNoDisponible").classList.toggle("hide", d.producto === "landing" || modoCrmDisponible || edTieneModoIa);
       $("edModo").value = flagsAModo(d);
       pintarHint("edModo","edModoHint");
+      pintarResumenCobro("edCobroResumen", d.producto, d.crm_con_ia, d.recarga_auto,
+        edCobroOriginal !== edPaqueteOriginal ? "Hoy se cobra de otra manera. Al guardar, se aplicará la facturación de este paquete." : "", d.costo_diario_usd, edCobroOriginal);
       $("edMsg").textContent = "";
     });
   }
@@ -1010,6 +1034,15 @@
     var nom = $("edNombre").value.trim();
     var m = $("edMsg");
     if (!nom){ m.className="msg err"; m.textContent="El nombre es obligatorio"; return; }
+    var modoNuevo = edTieneModoIa ? $("edModo").value : "completo";
+    var flagsNuevo = modoAFlags(modoNuevo);
+    var modeloNuevo = modeloCobroPaquete("crm", flagsNuevo.crm_con_ia, flagsNuevo.recarga_auto);
+    if (modeloNuevo !== edCobroOriginal || edCobroOriginal !== edPaqueteOriginal) {
+      var aviso = modeloNuevo === "transaccion"
+        ? "Este paquete descuenta 2% por cada carga acreditada, incluso durante la cortesía; los retiros no tienen comisión. Empieza desde ahora y no incluye cargas anteriores. Sin créditos prepagos, el acceso puede quedar bloqueado cuando termine la cortesía (o inmediatamente si ya venció). ¿Confirmás?"
+        : "Este paquete pasa a la suscripción diaria y deja de cobrar comisión por carga. Los créditos prepagos se conservan, pero no se usan mientras esté en este paquete. Sin saldo de suscripción, el CRM puede quedar bloqueado. ¿Confirmás?";
+      if (!confirm(aviso)) return;
+    }
     m.className = "msg"; m.textContent = "guardando...";
     $("edGuardar").disabled = true;
 
@@ -1427,7 +1460,7 @@
 
   function abrir(){
     $("ov").classList.add("on"); $("crMsg").textContent=""; $("crOut").classList.add("hide");
-    slugEditadoAMano = false;
+    limpiar();
   }
   function cerrar(){ $("ov").classList.remove("on"); }
 
@@ -1459,6 +1492,43 @@
     var h = $(hintId); if(h) h.querySelector("span").textContent = MODO_HINT[$(selId).value] || "";
   }
 
+  function modeloCobroPaquete(producto, crmConIa, recargaAuto){
+    return producto !== "landing" && Number(crmConIa == null ? 1 : crmConIa) === 1 && Number(recargaAuto == null ? 1 : recargaAuto) === 1
+      ? "transaccion" : "suscripcion";
+  }
+  function etiquetaPaquete(c){
+    if(c.producto === "landing") return "Landing independiente";
+    if(Number(c.crm_con_ia) === 0) return "CRM · Solo bandeja";
+    if(Number(c.recarga_auto) === 0) return "CRM · Asistido";
+    return "CRM completo";
+  }
+  function textoCobro(producto, crmConIa, recargaAuto, costoDiario){
+    if(modeloCobroPaquete(producto, crmConIa, recargaAuto) === "transaccion") return "2% por carga acreditada · retiros sin comisión";
+    var tarifa = Number(costoDiario || 0) > 0 ? " · US$"+Number(costoDiario).toFixed(4)+"/día" : "";
+    return "Suscripción diaria"+tarifa+" · sin comisión por carga";
+  }
+  function textoModelo(modelo, costoDiario){
+    if(modelo === "transaccion") return "2% por carga";
+    if(modelo === "sin_configurar") return "sin configurar";
+    var tarifa=Number(costoDiario||0)>0?" · US$"+Number(costoDiario).toFixed(4)+"/día":"";
+    return "suscripción"+tarifa;
+  }
+  function pintarResumenCobro(id, producto, crmConIa, recargaAuto, aviso, costoDiario, modeloActual){
+    var el = $(id); if(!el) return;
+    var titulo = producto === "landing" ? "Landing independiente" : etiquetaPaquete({producto:producto,crm_con_ia:crmConIa,recarga_auto:recargaAuto});
+    var texto = textoCobro(producto, crmConIa, recargaAuto, costoDiario);
+    el.innerHTML = '<b>Facturación del paquete</b><div style="font-size:15px;font-weight:700;margin-top:4px">'+esc(titulo)+'</div><div style="margin-top:3px">'+esc(texto)+'</div>'+
+      (modeloActual && modeloActual !== modeloCobroPaquete(producto,crmConIa,recargaAuto) ? '<div style="margin-top:7px;color:var(--warn)"><b>Hoy se cobra:</b> '+esc(textoModelo(modeloActual,costoDiario))+'</div>' : '')+
+      '<div class="hint" style="margin-top:6px"><span>'+(modeloCobroPaquete(producto,crmConIa,recargaAuto)==="transaccion" ? 'Se descuenta por carga acreditada, también durante la cortesía; los retiros no generan comisión.' : 'La regla viene incluida en el paquete; no se elige por separado.')+'</span></div>'+
+      (aviso ? '<div style="margin-top:8px;color:var(--warn);font-weight:600">'+esc(aviso)+'</div>' : '');
+  }
+  function pintarCobroAlta(){
+    var producto = $("fProducto").value;
+    var modo = producto === "landing" ? "bandeja" : $("fModo").value;
+    var flags = modoAFlags(modo);
+    pintarResumenCobro("fCobroResumen", producto, flags.crm_con_ia, flags.recarga_auto, "");
+  }
+
   function actualizarDisponibilidadModos(){
     var esLanding = $("fProducto").value === "landing";
     $("fModoIaBox").classList.toggle("hide", esLanding || !modoCrmDisponible);
@@ -1467,8 +1537,10 @@
 
   function limpiar(){
     ["fNombre","fSlug","fCrmUser","fCrmPass","fPortalUser","fPortalPass","fNotas"].forEach(function(i){$(i).value="";});
-    $("fProducto").value="crm"; $("fLandingAccessBox").classList.add("hide"); $("fCrmAccessBox").classList.remove("hide");
-    $("fModo").value = "completo"; pintarHint("fModo","fModoHint"); actualizarDisponibilidadModos();
+    $("fProducto").value="crm"; $("fPlataforma").value="ganamos_online"; $("fPlataforma").disabled=false;
+    $("fPlataformaHint").querySelector("span").textContent="Usa el conector y las rutas de Ganamos Online.";
+    $("fLandingAccessBox").classList.add("hide"); $("fCrmAccessBox").classList.remove("hide");
+    $("fModo").value = "completo"; pintarHint("fModo","fModoHint"); actualizarDisponibilidadModos(); pintarCobroAlta();
     slugEditadoAMano = false;
   }
 
@@ -1481,6 +1553,7 @@
     api("crear", {
       nombre:$("fNombre").value, slug: slug,
       producto:$("fProducto").value,
+      plataforma_juego:$("fPlataforma").value,
       crm_con_ia: modoAFlags($("fModo").value).crm_con_ia,
       recarga_auto: modoAFlags($("fModo").value).recarga_auto,
       crm_usuario:$("fCrmUser").value.trim(), crm_password:$("fCrmPass").value,
@@ -1543,10 +1616,25 @@
   $("fProducto").addEventListener("change", function(){
     $("fLandingAccessBox").classList.toggle("hide", this.value !== "landing");
     $("fCrmAccessBox").classList.toggle("hide", this.value === "landing");
+    $("fPlataforma").disabled = this.value === "landing";
+    if (this.value === "landing") $("fPlataforma").value = "ganamos_online";
     // La landing no tiene chat: el modo no aplica.
     actualizarDisponibilidadModos();
   });
-  $("fModo").addEventListener("change", function(){ pintarHint("fModo","fModoHint"); });
+  $("fModo").addEventListener("change", function(){ pintarHint("fModo","fModoHint"); pintarCobroAlta(); });
+  $("fProducto").addEventListener("change", pintarCobroAlta);
+  $("fPlataforma").addEventListener("change", function(){
+    $("fPlataformaHint").querySelector("span").textContent = this.value === "ganamos_vip"
+      ? "Tenant y base separados. El aprovisionador mantendrá pausadas las automatizaciones hasta validar el conector VIP."
+      : "Usa el conector y las rutas de Ganamos Online.";
+  });
+  $("edModo").addEventListener("change", function(){
+    pintarHint("edModo","edModoHint");
+    var f=modoAFlags($("edModo").value);
+    var modelo=modeloCobroPaquete("crm",f.crm_con_ia,f.recarga_auto);
+    pintarResumenCobro("edCobroResumen","crm",f.crm_con_ia,f.recarga_auto,
+      modelo !== edCobroOriginal ? "Al guardar, la facturación cambiará al modelo incluido en el paquete." : "", undefined, edCobroOriginal);
+  });
   $("fSlug").addEventListener("input", function(){ slugEditadoAMano = true; });
   $("btnCrear").onclick = crear;
   $("ov").addEventListener("click", function(e){ if(e.target === $("ov")) cerrar(); });

@@ -2,18 +2,15 @@
 /**
  * crm_peticiones.php — Backend de la vista "Cargas del panel".
  *
- * Las cargas que el jugador pidio desde el boton Depositos de la plataforma y
- * que resuelve solo colector/aprobar_cargas.py. Esta pantalla es para MIRAR:
- * que se aprobo, que sigue esperando la transferencia y que necesita a una
- * persona -- y sobre todo POR QUE, que es justo lo que el camino B no cuenta
- * (alla el motivo de la revision se devuelve por HTTP y se pierde).
+ * Peticiones del panel sincronizadas por colector/aprobar_cargas.py. Las
+ * aprobaciones y rechazos se encolan aquí y los ejecuta el worker con la sesión
+ * autorizada del panel. El CRM nunca llama directamente a Ganamos.
  *
  * GET ?accion=badge   -> { ok, cantidad }   las que necesitan a alguien
  * GET ?accion=listar  -> { ok, items:[...] }
  *
- * De solo lectura a proposito. Aprobar o rechazar se hace en el panel de
- * ganamos, que es donde vive la solicitud: un boton aca que "aprueba" sin poder
- * confirmar que el panel lo acepto seria mentirle al operador.
+ * El resultado solo se informa después de que el worker confirma la respuesta
+ * del panel. Si la conexión falla o queda ambigua, la operación pasa a revisión.
  */
 
 declare(strict_types=1);
@@ -87,6 +84,40 @@ try {
         salir(['ok' => true, 'cantidad' => $n]);
     }
 
+    if ($accion === 'historial') {
+        /* Historial resuelto, separado de la bandeja operativa. Se pagina para
+           no traer años de movimientos en cada refresco, pero el operador puede
+           recorrerlo completo con "Cargar más". */
+        $limit = max(1, min(100, (int)($_GET['limit'] ?? 100)));
+        $offset = max(0, (int)($_GET['offset'] ?? 0));
+        $q = trim((string)($_GET['q'] ?? ''));
+        $where = "estado IN ('aprobada','cerrada')";
+        $params = [];
+        if ($q !== '') {
+            $where .= ' AND (username LIKE ? OR CAST(request_id AS CHAR) = ?)';
+            $params[] = '%' . $q . '%';
+            $params[] = $q;
+        }
+        $count = $pdo->prepare("SELECT COUNT(*) FROM peticiones_carga WHERE $where");
+        $count->execute($params);
+        $total = (int)$count->fetchColumn();
+        $st = $pdo->prepare(
+            "SELECT request_id, username, monto, estado, motivo, creada_api,
+                    primera_vez, actualizada_en, titular
+               FROM peticiones_carga WHERE $where
+              ORDER BY actualizada_en DESC, request_id DESC
+              LIMIT $limit OFFSET $offset"
+        );
+        $st->execute($params);
+        $items = array_map(static function ($r) {
+            $r['request_id'] = (int)$r['request_id'];
+            $r['monto'] = (float)$r['monto'];
+            return $r;
+        }, $st->fetchAll(PDO::FETCH_ASSOC));
+        salir(['ok' => true, 'items' => $items, 'total' => $total,
+               'has_more' => ($offset + count($items)) < $total]);
+    }
+
     if ($accion === 'listar') {
         /* Dos intentos, y la diferencia importa: `rechazo_pedido_en` es de la
            migracion 63 y solo sirve para mostrar "rechazo en camino". Si falta,
@@ -96,10 +127,16 @@ try {
            y ahi si corresponde. */
         $cols = "request_id, username, titular, monto, alias_destino, creada_api,
                  primera_vez, estado, confianza, motivo, pago_id_unico, actualizada_en,
+                 aprobar_pedido_en, bono_manual_pct,
                  TIMESTAMPDIFF(MINUTE, primera_vez, NOW()) AS minutos";
-        $orden = "ORDER BY FIELD(estado,'revision','error','esperando','aprobada','cerrada'),
-                           primera_vez DESC
-                  LIMIT 200";
+        /* Esta vista es una bandeja operativa, no un historial. Primero trae
+           TODAS las solicitudes que siguen abiertas en Ganamos ('esperando'),
+           sin que casos viejos para revisión puedan taparlas. Las solicitudes
+           que aún requieren conciliación también se muestran hasta resolverlas.
+           Aprobadas y cerradas van al historial, no a esta bandeja. */
+        $sqlEsperando = "WHERE estado = 'esperando' ORDER BY primera_vez ASC";
+        $sqlRevision  = "WHERE estado IN ('revision','error')
+                        ORDER BY primera_vez ASC";
         /* ¿YA FIGURA HECHA EN EL PANEL? Se agrega como `hecho_en_panel` a
            cada solicitud que todavia esta abierta.
 
@@ -289,14 +326,21 @@ try {
 
         $st = null;
         try {
-            $st = $pdo->query("SELECT $cols, rechazo_pedido_en FROM peticiones_carga $orden");
+            $abiertas = $pdo->query("SELECT $cols, rechazo_pedido_en FROM peticiones_carga $sqlEsperando")
+                            ->fetchAll(PDO::FETCH_ASSOC);
+            $revision = $pdo->query("SELECT $cols, rechazo_pedido_en FROM peticiones_carga $sqlRevision")
+                            ->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
             try {
-                $st = $pdo->query("SELECT $cols, NULL AS rechazo_pedido_en FROM peticiones_carga $orden");
+                $abiertas = $pdo->query("SELECT $cols, NULL AS rechazo_pedido_en FROM peticiones_carga $sqlEsperando")
+                                ->fetchAll(PDO::FETCH_ASSOC);
+                $revision = $pdo->query("SELECT $cols, NULL AS rechazo_pedido_en FROM peticiones_carga $sqlRevision")
+                                ->fetchAll(PDO::FETCH_ASSOC);
             } catch (PDOException $e2) {
                 salir(['ok' => true, 'items' => [], 'sin_migracion' => true]);
             }
         }
+        $filas = array_merge($abiertas, $revision);
         $items = array_map(static function ($r) {
             $r['request_id'] = (int)$r['request_id'];
             $r['monto']      = (float)$r['monto'];
@@ -305,8 +349,10 @@ try {
             // operador, no un estado distinto: sigue siendo 'esperando' y el
             // worker la sigue intentando.
             $r['demorada']   = ($r['estado'] === 'esperando' && $r['minutos'] >= CRMP_ESPERA_MIN);
+            $r['aprobacion_en_camino'] = !empty($r['aprobar_pedido_en']);
+            $r['bono_manual_pct'] = $r['bono_manual_pct'] === null ? null : (float)$r['bono_manual_pct'];
             return $r;
-        }, $st->fetchAll(PDO::FETCH_ASSOC));
+        }, $filas);
         $items = $enElLibro($items);
         $items = $yaAcreditada($items);
         salir(['ok' => true, 'items' => $items, 'espera_min' => CRMP_ESPERA_MIN,
@@ -350,7 +396,9 @@ try {
                     motivo = ?,
                     actualizada_en = NOW()
               WHERE request_id = ?
-                AND estado IN ('esperando','revision','error')"
+                AND estado IN ('esperando','revision','error')
+                AND aprobar_pedido_en IS NULL
+                AND rechazo_pedido_en IS NULL"
         );
         $msg = mb_substr("cerrada a mano por $operador: $nota", 0, 255);
         $upd->execute([$msg, $rid]);
@@ -365,6 +413,44 @@ try {
             ], JSON_UNESCAPED_UNICODE));
         }
         salir(['ok' => true, 'mensaje' => 'Solicitud cerrada']);
+    }
+
+    /* ---- aprobar manualmente, desde la cola autenticada del worker ---- */
+    if ($accion === 'aprobar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $rid = (int)($cuerpo['request_id'] ?? 0);
+        $bono = filter_var($cuerpo['bono_pct'] ?? null, FILTER_VALIDATE_FLOAT);
+        if (!$rid) { salir(['ok' => false, 'error' => 'Falta request_id'], 400); }
+        if ($bono === false || $bono < 0 || $bono > 100) {
+            salir(['ok' => false, 'error' => 'El bono debe ser un porcentaje entre 0 y 100'], 400);
+        }
+        try {
+            $upd = $pdo->prepare(
+                "UPDATE peticiones_carga
+                    SET aprobar_pedido_en=NOW(), aprobar_por=?, bono_manual_pct=?,
+                        rechazo_pedido_en=NULL,
+                        motivo=?
+                  WHERE request_id=? AND estado IN ('esperando','revision','error')
+                    AND aprobar_pedido_en IS NULL
+                    AND rechazo_pedido_en IS NULL
+                    AND pago_id_unico IS NULL"
+            );
+            $upd->execute([
+                mb_substr($operador, 0, 60), $bono,
+                mb_substr("Aprobación manual solicitada por $operador; verificar que el dinero ingresó.", 0, 255),
+                $rid,
+            ]);
+        } catch (Throwable $e) {
+            salir(['ok' => false, 'error' => 'Falta aplicar la migración 82. Actualizá el sistema y volvé a intentar.'], 500);
+        }
+        if ($upd->rowCount() === 0) {
+            salir(['ok' => false, 'error' => 'La solicitud ya cambió de estado o tiene otra acción pendiente.'], 409);
+        }
+        if (function_exists('crm_bitacora')) {
+            crm_bitacora($pdo, $operador, 'peticion_aprobacion_manual_pedida', json_encode([
+                'request_id' => $rid, 'bono_pct' => $bono,
+            ], JSON_UNESCAPED_UNICODE));
+        }
+        salir(['ok' => true, 'mensaje' => 'Aprobación enviada al panel; se actualizará al confirmar Ganamos.']);
     }
 
     /* ---- rechazar DE VERDAD, tambien en ganamos ----
@@ -413,12 +499,23 @@ try {
         }
 
         try {
+            $pendienteAprobacion = $pdo->prepare(
+                "SELECT aprobar_pedido_en FROM peticiones_carga WHERE request_id=?"
+            );
+            $pendienteAprobacion->execute([$rid]);
+            if ($pendienteAprobacion->fetchColumn()) {
+                salir(['ok' => false, 'error' => 'Ya hay una aprobación pendiente; esperá a que el panel la procese.'], 409);
+            }
+        } catch (Throwable $e) { /* la migración 82 se informa al pedir aprobar */ }
+
+        try {
             $upd = $pdo->prepare(
                 "UPDATE peticiones_carga
                     SET rechazo_pedido_en = NOW(), rechazo_por = ?,
                         motivo = ?, actualizada_en = NOW()
                   WHERE request_id = ? AND estado IN ('esperando','revision')
-                    AND rechazo_pedido_en IS NULL"
+                    AND rechazo_pedido_en IS NULL
+                    AND aprobar_pedido_en IS NULL"
             );
             $upd->execute([mb_substr($operador, 0, 60),
                            mb_substr("rechazo pedido por $operador: $nota", 0, 255), $rid]);

@@ -60,10 +60,24 @@ try {
         $__dbUser, $__dbPass,
         array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION)
     );
+    // La plataforma se resuelve desde el control, igual que la base del tenant;
+    // nunca se acepta desde un parámetro del navegador. Los clientes anteriores
+    // a la migración 18 siguen funcionando como Ganamos Online.
+    $__selectPlataforma = "'ganamos_online' AS plataforma_juego";
+    try {
+        $__ctl->query('SELECT plataforma_juego FROM clientes LIMIT 0');
+        $__selectPlataforma = 'c.plataforma_juego';
+    } catch (PDOException $e) {
+        // Compatibilidad durante el despliegue de la migración 18.
+    }
+    $__selectPlataformaLegacy = $__selectPlataforma === 'c.plataforma_juego'
+        ? 'plataforma_juego'
+        : $__selectPlataforma;
     if ($__slug !== '') {
         try {
             $__q = $__ctl->prepare(
                 "SELECT c.db_nombre,c.slug,c.ruta_slug,c.altas_propias,
+                        " . $__selectPlataforma . " AS plataforma_juego,
                         c.agente_usuario,c.agente_password FROM clientes_rutas_path r
                    JOIN clientes c ON c.id=r.cliente_id
                   WHERE r.dominio=? AND r.ruta_slug=? AND c.path_tenant=1 AND c.estado='activo'"
@@ -80,6 +94,7 @@ try {
             // conserva el ruteo anterior por slug interno.
             $__q = $__ctl->prepare(
                 "SELECT db_nombre,slug,slug AS ruta_slug,altas_propias,
+                        " . $__selectPlataformaLegacy . ",
                         agente_usuario,agente_password FROM clientes
                  WHERE dominio=? AND slug=? AND path_tenant=1 AND estado='activo'"
             );
@@ -97,9 +112,12 @@ try {
         $__altasPropias = (int)($__tenant['altas_propias'] ?? 0) === 1;
         $__agenteConfigurado = trim((string)($__tenant['agente_usuario'] ?? '')) !== ''
             && trim((string)($__tenant['agente_password'] ?? '')) !== '';
+        $__plataformaJuego = (string)($__tenant['plataforma_juego'] ?? 'ganamos_online');
     } else {
         $__q = $__ctl->prepare(
-            "SELECT db_nombre, slug, altas_propias, agente_usuario, agente_password FROM clientes
+            "SELECT db_nombre, slug, altas_propias, "
+            . $__selectPlataformaLegacy
+            . ", agente_usuario, agente_password FROM clientes
              WHERE dominio = ? AND path_tenant = 0 AND estado = 'activo'"
         );
         $__q->execute(array($__host));
@@ -114,6 +132,7 @@ try {
         $__altasPropias = (int)($__tenant['altas_propias'] ?? 0) === 1;
         $__agenteConfigurado = trim((string)($__tenant['agente_usuario'] ?? '')) !== ''
             && trim((string)($__tenant['agente_password'] ?? '')) !== '';
+        $__plataformaJuego = (string)($__tenant['plataforma_juego'] ?? 'ganamos_online');
     }
 } catch (PDOException $e) {
     http_response_code(500);
@@ -168,3 +187,4 @@ $GLOBALS['TENANT_ROUTE_SLUG'] = $__routeSlug; // ruta solicitada, incluso si es 
 $GLOBALS['TENANT_PUBLIC_SLUG'] = $__publicSlug; // ruta actual para generar enlaces nuevos
 $GLOBALS['TENANT_ALTAS_PROPIAS'] = $__altasPropias;
 $GLOBALS['TENANT_AGENT_CONFIGURED'] = $__agenteConfigurado;
+$GLOBALS['TENANT_GAME_PLATFORM'] = $__plataformaJuego ?? 'ganamos_online';

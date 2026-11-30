@@ -1,6 +1,6 @@
-# replica — ganamos7.com en un dominio propio
+# replica — ganamos.net en un dominio propio
 
-Sirve la **misma** app de `ganamos7.com` desde un dominio tuyo, con un chat
+Sirve la **misma** app de `ganamos.net` desde un dominio tuyo, con un chat
 inyectado. No es una copia del código: un reverse proxy reenvía cada request al
 origen real y le agrega el chat al vuelo. Es exactamente lo que hace
 `ganandolive.com` (mismo bundle `index-D6Ps1_XS.js`, servido desde otro dominio
@@ -20,14 +20,14 @@ origen** (el tuyo), así que:
 ## ⚠️ Antes de desplegar
 
 Por este proxy pasa el **login de los jugadores** (usuario y contraseña de la
-plataforma). Proxear `ganamos7.com` requiere **autorización del operador**. No es
+plataforma). Proxear `ganamos.net` requiere **autorización del operador**. No es
 una decisión técnica: es tu responsabilidad legal conseguirla por escrito.
 
 ## Qué hay acá
 
 | Archivo | Qué es |
 |---|---|
-| `nginx-replica.conf` | El reverse proxy. Reenvía a ganamos7.com e inyecta el chat. |
+| `nginx-replica.conf` | El reverse proxy. Reenvía a ganamos.net e inyecta el chat. |
 | `replica-proxy.conf` | Cabeceras comunes. Va en `/etc/nginx/snippets/`. |
 | `widget.js` | El chat. Se sirve local y se inyecta antes de `</body>`. |
 | `docker-compose.yml` | Levanta nginx + certbot (TLS automático) con un comando. |
@@ -58,7 +58,7 @@ Está explicado en la cabecera de `nginx-replica.conf`.
 ## Requisitos
 
 1. **Un VPS** con IP pública y los puertos 80 y 443 abiertos.
-2. **Un dominio tuyo** — no un subdominio de ganamos7.com (su DNS no es tuyo).
+2. **Un dominio tuyo** — no un subdominio de ganamos.net (su DNS no es tuyo).
    Ej: `juego.tudominio.com`.
 3. **DNS**: un registro **A** de tu dominio apuntando a la IP del VPS. Verificá
    que resuelva antes de seguir: `dig +short juego.tudominio.com`.
@@ -154,7 +154,7 @@ curl -sI https://juego.tudominio.com/replica/widget.js | head -1       # -> HTTP
 ```
 
 Después, en el navegador: entrá a `https://juego.tudominio.com/home`,
-**iniciá sesión** y confirmá que quedás adentro (no te rebota a ganamos7.com).
+**iniciá sesión** y confirmá que quedás adentro (no te rebota a ganamos.net).
 El chat tiene que aparecer abajo a la derecha y, si estás logueado, saludarte
 por tu nombre.
 
@@ -162,7 +162,7 @@ por tu nombre.
 
 ## Si algo no anda
 
-- **El login rebota a ganamos7.com** → faltó el `proxy_redirect`, o el origen
+- **El login rebota a ganamos.net** → faltó el `proxy_redirect`, o el origen
   mandó una URL absoluta que no matcheó. Mirá `curl -sI .../login` y fijate el
   `location:`.
 - **La página carga pero sin estilos/juegos** → casi siempre es `Accept-Encoding`:

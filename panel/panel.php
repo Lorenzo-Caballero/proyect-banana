@@ -91,6 +91,13 @@ function tiene_col_clientes(PDO $pdo, string $col): bool {
     return $cache[$col];
 }
 
+/** Modelo de facturación incluido en cada paquete vendido. */
+function cobro_modelo_paquete(string $producto, int $crmConIa, int $recargaAuto): string {
+    return $producto === 'crm' && $crmConIa === 1 && $recargaAuto === 1
+        ? 'transaccion'
+        : 'suscripcion';
+}
+
 function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
 function b64u_dec(string $s): string { return (string) base64_decode(strtr($s, '-_', '+/')); }
 
@@ -252,6 +259,9 @@ switch ($accion) {
         $rows = $pdo->query(
             'SELECT id,nombre,slug,ruta_slug,dominio,path_tenant,db_nombre,producto,aprovisionado,aprov_detalle,cobro_alias,coins_por_peso,estado,creado,
                     saldo_usd,costo_diario_usd,suscripcion_estado,trial_hasta'
+                    . (tiene_col_clientes($pdo, 'plataforma_juego') ? ',plataforma_juego' : ",'ganamos_online' AS plataforma_juego")
+                    . (tiene_col_clientes($pdo, 'cobro_modelo') ? ',cobro_modelo,comision_pct' : ",'sin_configurar' AS cobro_modelo,2 AS comision_pct")
+                    . (tiene_col_clientes($pdo, 'creditos_ars') ? ',creditos_ars' : ',0 AS creditos_ars')
                     . (tiene_col_clientes($pdo, 'crm_con_ia') ? ',crm_con_ia' : '')
                     . (tiene_col_clientes($pdo, 'recarga_auto') ? ',recarga_auto' : '') . '
              FROM clientes ORDER BY creado DESC'
@@ -263,6 +273,7 @@ switch ($accion) {
     case 'detalle_cliente': {
         $id = (int) ($in['id'] ?? 0);
         $st = $pdo->prepare('SELECT id,nombre,slug,ruta_slug,dominio,path_tenant,db_nombre,producto,estado,creado,aprovisionado,aprov_detalle,notas'
+            . (tiene_col_clientes($pdo, 'plataforma_juego') ? ',plataforma_juego' : ",'ganamos_online' AS plataforma_juego")
             . (tiene_col_clientes($pdo, 'crm_con_ia') ? ',crm_con_ia' : '')
             . (tiene_col_clientes($pdo, 'recarga_auto') ? ',recarga_auto' : '') . ' FROM clientes WHERE id=?');
         $st->execute([$id]);
@@ -270,9 +281,16 @@ switch ($accion) {
         if (!$c) salida(['ok' => false, 'error' => 'no existe'], 404);
         $dominio = rtrim((string)$c['dominio'], '/');
         $base = 'https://' . $dominio . '/' . ((int)$c['path_tenant'] ? rawurlencode((string)($c['ruta_slug'] ?: $c['slug'])) . '/' : '');
-        $urls = ($c['producto'] ?? 'crm') === 'landing'
-            ? ['configuracion' => 'https://' . $dominio . '/replica/configurar.html']
-            : ['crm' => $base . 'crm.html', 'jugadores' => $base, 'registro' => $base . 'registro.html', 'bono' => $base . 'bono.html'];
+        if (($c['producto'] ?? 'crm') === 'landing') {
+            $urls = ['configuracion' => 'https://' . $dominio . '/replica/configurar.html'];
+        } elseif (($c['plataforma_juego'] ?? 'ganamos_online') === 'ganamos_vip') {
+            // No enlazar registro/bono de Ganamos Online dentro de un tenant
+            // VIP hasta que su login/auto-registro esté implementado.
+            $urls = ['crm' => $base . 'crm.html', 'jugadores' => 'https://ganamosvip.com/'];
+        } else {
+            $urls = ['crm' => $base . 'crm.html', 'jugadores' => $base,
+                     'registro' => $base . 'registro.html', 'bono' => $base . 'bono.html'];
+        }
         $rutasAnteriores = [];
         if ((int)$c['path_tenant'] === 1) {
             $qRutas = $pdo->prepare('SELECT ruta_slug FROM clientes_rutas_path WHERE cliente_id=? AND dominio=? AND ruta_slug<>? ORDER BY creada DESC');
@@ -365,6 +383,17 @@ switch ($accion) {
         if (!in_array($producto, ['crm','landing'], true)) {
             salida(['ok'=>false,'error'=>'producto inválido'],422);
         }
+        $plataformaJuego = strtolower(trim((string)($in['plataforma_juego'] ?? 'ganamos_online')));
+        if (!in_array($plataformaJuego, ['ganamos_online', 'ganamos_vip'], true)) {
+            salida(['ok' => false, 'error' => 'plataforma de juego inválida'], 422);
+        }
+        if ($producto === 'landing' && $plataformaJuego !== 'ganamos_online') {
+            salida(['ok' => false, 'error' => 'GanamosVIP solo está habilitado para el producto CRM'], 422);
+        }
+        $hayPlataformaJuego = tiene_col_clientes($pdo, 'plataforma_juego');
+        if ($plataformaJuego === 'ganamos_vip' && !$hayPlataformaJuego) {
+            salida(['ok' => false, 'error' => 'falta la migración 18 (panel/sql/18_plataforma_juego.sql); no se creó el cliente'], 409);
+        }
         $portalUser = trim((string)($in['landing_portal_usuario'] ?? ''));
         $portalPass = (string)($in['landing_portal_password'] ?? '');
         if ($producto === 'landing') {
@@ -422,6 +451,10 @@ switch ($accion) {
         // Default 1/1 = completo, lo de siempre. Landing no tiene chat.
         $crmConIa = ($producto === 'landing') ? 1 : (array_key_exists('crm_con_ia', $in) ? (!empty($in['crm_con_ia']) ? 1 : 0) : 1);
         $recargaAuto = ($producto === 'landing') ? 1 : (array_key_exists('recarga_auto', $in) ? (!empty($in['recarga_auto']) ? 1 : 0) : 1);
+        if (!tiene_col_clientes($pdo, 'cobro_modelo') || !tiene_col_clientes($pdo, 'comision_pct')) {
+            salida(['ok'=>false,'error'=>'falta la migración 11 de facturación (panel/sql/11_creditos.sql); no se creó el cliente'],409);
+        }
+        $modeloCobro = cobro_modelo_paquete($producto, $crmConIa, $recargaAuto);
         $hayIaCol  = tiene_col_clientes($pdo, 'crm_con_ia');
         $hayRAuto  = tiene_col_clientes($pdo, 'recarga_auto');
         if ($producto !== 'landing' && ($crmConIa !== 1 || $recargaAuto !== 1)
@@ -433,15 +466,17 @@ switch ($accion) {
         $hayPortalCols = false;
         try { $pdo->query('SELECT producto,landing_portal_usuario,landing_portal_password_hash FROM clientes LIMIT 0'); $hayPortalCols = true; }
         catch (Throwable $e) {}
+        $colsPlatform = $hayPlataformaJuego ? 'plataforma_juego,' : '';
+        $phPlatform = $hayPlataformaJuego ? '?,' : '';
         $colsPortal = $hayPortalCols ? 'producto,landing_portal_usuario,landing_portal_password_hash,' : '';
         $phPortal = $hayPortalCols ? '?,?,?,' : '';
         try {
             $pdo->beginTransaction();
             $st = $pdo->prepare(
                 'INSERT INTO clientes
-                 (nombre,slug,ruta_slug,dominio,path_tenant,db_nombre,agente_usuario,agente_password,altas_propias,' . $colsPortal . $colsCrm . $colsIa . 'cobro_alias,cobro_cbu,
-                  cobro_titular,coins_por_peso,' . col_ia($pdo) . ',bot_api_key,notas,suscripcion_estado,trial_hasta)
-                 VALUES (?,?,?,?,?,?,?,?,1,' . $phPortal . $phCrm . $phIa . '?,?,?,?,?,?,?,?,?)'
+                 (nombre,slug,ruta_slug,dominio,path_tenant,db_nombre,agente_usuario,agente_password,altas_propias,' . $colsPlatform . $colsPortal . $colsCrm . $colsIa . 'cobro_alias,cobro_cbu,
+                  cobro_titular,coins_por_peso,' . col_ia($pdo) . ',bot_api_key,notas,suscripcion_estado,trial_hasta,cobro_modelo,comision_pct,creditos_desde)
+                 VALUES (?,?,?,?,?,?,?,?,1,' . $phPlatform . $phPortal . $phCrm . $phIa . '?,?,?,?,?,?,?,?,?,?,?,NOW())'
             );
             // Todo cliente nuevo arranca con 14 días de cortesía: el cron de
             // consumo (panel/consumo_diario.php) no le descuenta saldo ni lo
@@ -450,6 +485,7 @@ switch ($accion) {
                 $nombre, $slug, $slug, $dominio, $pathTenant, $dbNombre,
                 $in['agente_usuario'] ?? null, $in['agente_password'] ?? null,
             ];
+            if ($hayPlataformaJuego) { $params[] = $plataformaJuego; }
             if ($hayPortalCols) {
                 $params[] = $producto;
                 $params[] = $producto === 'landing' ? $portalUser : null;
@@ -472,6 +508,7 @@ switch ($accion) {
                 $iaKey, $botKey,
                 $in['notas'] ?? null,
                 'trial', date('Y-m-d', strtotime('+14 days')),
+                $modeloCobro, 2.00,
             ]));
             $idNuevo = (int)$pdo->lastInsertId();
             $pdo->prepare('INSERT INTO clientes_rutas_path (dominio,ruta_slug,cliente_id) VALUES (?,?,?)')
@@ -481,7 +518,7 @@ switch ($accion) {
             $url = $pathTenant ? ('https://' . $dominio . '/' . $slug . '/crm.html')
                                 : ('https://' . $dominio . '/crm.html');
             $out = ['ok' => true, 'id' => $idNuevo, 'slug' => $slug, 'ruta_slug' => $slug,
-                    'producto' => $producto, 'db_nombre' => $dbNombre];
+                    'producto' => $producto, 'plataforma_juego' => $plataformaJuego, 'db_nombre' => $dbNombre];
             if ($producto === 'landing') {
                 $out['portal_url'] = 'https://' . $dominio . '/replica/configurar.html';
                 $out['portal_usuario'] = $portalUser;
@@ -889,7 +926,18 @@ switch ($accion) {
         if ($id <= 0 || !in_array($modelo, ['suscripcion', 'transaccion'], true)) {
             salida(['ok' => false, 'error' => 'faltan id o cobro_modelo'], 422);
         }
-        $pct    = (float) ($in['comision_pct'] ?? 2);
+        $qPaquete = $pdo->prepare('SELECT producto'
+            . (tiene_col_clientes($pdo, 'crm_con_ia') ? ',crm_con_ia' : '')
+            . (tiene_col_clientes($pdo, 'recarga_auto') ? ',recarga_auto' : '') . ' FROM clientes WHERE id=?');
+        $qPaquete->execute([$id]);
+        $paquete = $qPaquete->fetch();
+        if (!$paquete) salida(['ok'=>false,'error'=>'cliente no existe'],404);
+        $esperado = cobro_modelo_paquete((string)($paquete['producto'] ?? 'crm'),
+            (int)($paquete['crm_con_ia'] ?? 1), (int)($paquete['recarga_auto'] ?? 1));
+        if ($modelo !== $esperado) {
+            salida(['ok'=>false,'error'=>'el tipo de cobro lo determina el paquete seleccionado'],409);
+        }
+        $pct    = 2.0;
         $umbral = (float) ($in['aviso_umbral_ars'] ?? 0);
         if ($pct <= 0 || $pct > 100) { salida(['ok' => false, 'error' => 'el % tiene que estar entre 0 y 100'], 422); }
 
@@ -1039,20 +1087,43 @@ switch ($accion) {
         $iaKey = trim((string) ($in['ia_key'] ?? ($in['cohere_key'] ?? '')));
         if ($iaKey !== '') $campos[col_ia($pdo)] = $iaKey;
 
-        $sets = [];
-        $vals = [];
-        foreach ($campos as $col => $val) {
-            $sets[] = "$col = ?";
-            $vals[] = ($val === '') ? null : $val;
-        }
-        $vals[] = $id;
-
         try {
             $pdo->beginTransaction();
-            $qCli = $pdo->prepare('SELECT id,dominio,path_tenant,slug,ruta_slug,agente_usuario,agente_password FROM clientes WHERE id=? FOR UPDATE');
+            $qCli = $pdo->prepare('SELECT id,dominio,path_tenant,slug,ruta_slug,agente_usuario,agente_password,producto,saldo_usd,suscripcion_estado,trial_hasta'
+                . (tiene_col_clientes($pdo, 'creditos_ars') ? ',creditos_ars' : ',0 AS creditos_ars')
+                . (tiene_col_clientes($pdo, 'crm_con_ia') ? ',crm_con_ia' : '')
+                . (tiene_col_clientes($pdo, 'recarga_auto') ? ',recarga_auto' : '')
+                . (tiene_col_clientes($pdo, 'cobro_modelo') ? ',cobro_modelo' : '')
+                . ' FROM clientes WHERE id=? FOR UPDATE');
             $qCli->execute([$id]);
             $cli = $qCli->fetch();
             if (!$cli) { $pdo->rollBack(); salida(['ok'=>false,'error'=>'cliente no existe'],404); }
+            // Al cambiar/guardar el modo, la facturación se deriva del paquete.
+            // Si comienza el 2%, el corte empieza ahora para no cobrar cargas pasadas.
+            if (array_key_exists('crm_con_ia', $in) || array_key_exists('recarga_auto', $in)) {
+                if (!tiene_col_clientes($pdo, 'cobro_modelo') || !tiene_col_clientes($pdo, 'comision_pct')) {
+                    $pdo->rollBack();
+                    salida(['ok'=>false,'error'=>'falta la migración 11 de facturación; no se cambió el paquete'],409);
+                }
+                $iaNuevo = array_key_exists('crm_con_ia', $in) ? (!empty($in['crm_con_ia']) ? 1 : 0) : (int)($cli['crm_con_ia'] ?? 1);
+                $autoNuevo = array_key_exists('recarga_auto', $in) ? (!empty($in['recarga_auto']) ? 1 : 0) : (int)($cli['recarga_auto'] ?? 1);
+                $modeloNuevo = cobro_modelo_paquete((string)($cli['producto'] ?? 'crm'), $iaNuevo, $autoNuevo);
+                $modeloViejo = (string)($cli['cobro_modelo'] ?? 'suscripcion');
+                $campos['cobro_modelo'] = $modeloNuevo;
+                $campos['comision_pct'] = 2.00;
+                $trialVigente = (string)($cli['suscripcion_estado'] ?? '') === 'trial'
+                    && !empty($cli['trial_hasta']) && (string)$cli['trial_hasta'] >= date('Y-m-d');
+                if ($trialVigente) {
+                    $campos['suscripcion_estado'] = 'trial';
+                } elseif ($modeloNuevo === 'transaccion') {
+                    $campos['suscripcion_estado'] = (float)($cli['creditos_ars'] ?? 0) > 0 ? 'activa' : 'sin_saldo';
+                } else {
+                    $campos['suscripcion_estado'] = (float)($cli['saldo_usd'] ?? 0) > 0 ? 'activa' : 'sin_saldo';
+                }
+                if ($modeloNuevo === 'transaccion' && $modeloViejo !== 'transaccion') {
+                    $campos['creditos_desde'] = date('Y-m-d H:i:s');
+                }
+            }
             if (array_key_exists('altas_propias', $in) && !empty($in['altas_propias'])) {
                 if ((int)$cli['path_tenant'] !== 1) {
                     $pdo->rollBack();
@@ -1091,6 +1162,13 @@ switch ($accion) {
                     $pdo->prepare('UPDATE clientes SET ruta_slug=? WHERE id=?')->execute([$rutaNueva,$id]);
                 }
             }
+            $sets = [];
+            $vals = [];
+            foreach ($campos as $col => $val) {
+                $sets[] = "$col = ?";
+                $vals[] = ($val === '') ? null : $val;
+            }
+            $vals[] = $id;
             $st = $pdo->prepare('UPDATE clientes SET ' . implode(', ', $sets) . ' WHERE id = ?');
             $st->execute($vals);
             // rowCount 0 tambien pasa si guardaron sin cambiar nada, asi que

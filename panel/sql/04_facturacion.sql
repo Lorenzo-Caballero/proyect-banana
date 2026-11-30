@@ -27,6 +27,8 @@ ALTER TABLE clientes
     COMMENT 'Prorrateo diario (~1900 USD/mes). Por-cliente para permitir excepciones.',
   ADD COLUMN IF NOT EXISTS suscripcion_estado ENUM('activa','sin_saldo','trial') NOT NULL DEFAULT 'trial'
     COMMENT 'sin_saldo bloquea el CRM. trial = cortesia inicial, el cron no descuenta.',
+  ADD COLUMN IF NOT EXISTS suscripcion_exenta TINYINT(1) NOT NULL DEFAULT 0
+    COMMENT '1 = acceso indefinido administrado por la plataforma; no consume saldo ni usa MercadoPago.',
   ADD COLUMN IF NOT EXISTS trial_hasta        DATE DEFAULT NULL
     COMMENT 'Mientras hoy <= trial_hasta, el cron de consumo no descuenta ni bloquea.',
   ADD COLUMN IF NOT EXISTS ultimo_consumo     DATE DEFAULT NULL

@@ -22,10 +22,13 @@ import com.google.firebase.messaging.RemoteMessage
  * del sistema. Xiaomi no lo mata porque matarlo romperia Gmail, WhatsApp y el
  * propio Android.
  *
- * ESTE SERVICIO NO DIBUJA NADA POR SU CUENTA, Y ES LO MAS IMPORTANTE DE ACA.
- * El push que manda el server viene VACIO: es un "fijate", no el aviso. Todo
- * termina en SondeoWorker.revisar(), el mismo codigo que corre el sondeo. Por
- * que se eligio asi:
+ * CUANDO LA APP ESTA EN PRIMER PLANO, ESTE SERVICIO DIBUJA EL AVISO.
+ * Firebase muestra automáticamente los mensajes con `notification` cuando la
+ * app está en segundo plano. En primer plano llama a este método y no muestra
+ * nada por sí solo. El servidor ya puede marcar el envío como entregado cuando
+ * Firebase lo acepta; por eso volver a consultar la cola puede traer cero filas
+ * y perder el aviso. Se dibuja aquí con el mismo ID/tag que usa el sondeo, para
+ * que ambos caminos actualicen una sola notificación.
  *
  *   1. La entrega unica ya estaba resuelta y sigue estandolo. La garantiza la
  *      PK (notificacion_id, device_id) de `notificaciones_entregas`, del lado
@@ -46,14 +49,30 @@ import com.google.firebase.messaging.RemoteMessage
 class MensajesFCM : FirebaseMessagingService() {
 
     /**
-     * Google desperto la app porque hay algo. Corre en un hilo de fondo que
-     * Firebase ya provee, asi que la llamada a la red va acá directo.
-     *
-     * No se mira el contenido del mensaje A PROPOSITO: lo unico que significa
-     * es "vino algo". Si algun dia el server empieza a mandar datos adentro,
-     * este metodo no tiene que cambiar.
+     * En segundo plano Android presenta el payload `notification` directamente
+     * y normalmente no llama a este método. En primer plano sí lo llama, pero
+     * no presenta la notificación. El backend manda ID, título y cuerpo; los
+     * mostramos con la etiqueta compartida para evitar duplicados con el
+     * sondeo. Si llega un push sin contenido (por compatibilidad con un server
+     * anterior), el sondeo sigue siendo el respaldo.
      */
     override fun onMessageReceived(mensaje: RemoteMessage) {
+        val id = mensaje.data["id"]?.toIntOrNull() ?: 0
+        val titulo = mensaje.notification?.title.orEmpty()
+        val cuerpo = mensaje.notification?.body.orEmpty()
+        if (id > 0 && titulo.isNotBlank() && cuerpo.isNotBlank()) {
+            Notificaciones.mostrar(
+                applicationContext,
+                Aviso(
+                    id = id,
+                    titulo = titulo,
+                    cuerpo = cuerpo,
+                    tipo = mensaje.data["tipo"]?.takeIf { it.isNotBlank() } ?: "aviso",
+                    url = mensaje.data["url"]?.takeIf { it.isNotBlank() }
+                )
+            )
+            return
+        }
         SondeoWorker.revisar(applicationContext, conEnganche = false)
     }
 

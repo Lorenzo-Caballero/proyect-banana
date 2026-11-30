@@ -19,9 +19,9 @@ require __DIR__ . '/crm_auth.php';
 header('Content-Type: application/json; charset=utf-8');
 
 /**
- * 5 intentos cada 15 minutos, por combinación IP+usuario: alcanza para que
- * alguien se equivoque de clave un par de veces sin frenarlo, y frena un
- * ataque de fuerza bruta contra un usuario puntual.
+ * 50 intentos cada 15 minutos por combinación IP+usuario. Este margen evita
+ * bloquear a un operador por errores normales al iniciar sesión, y conserva
+ * un límite básico frente a intentos automatizados de adivinar una clave.
  */
 function crm_login_limite(string $clave, int $max, int $ventanaSeg): bool
 {
@@ -61,9 +61,9 @@ if ($accion === 'login') {
     require_once __DIR__ . '/ip_cliente.php';
     $ip      = ip_cliente() ?: '0.0.0.0';
 
-    if (!crm_login_limite('login_' . $ip . '_' . strtolower($usuario), 5, 900)) {
+    if (!crm_login_limite('login_' . $ip . '_' . strtolower($usuario), 50, 900)) {
         http_response_code(429);
-        echo json_encode(['ok' => false, 'error' => 'Demasiados intentos. Esperá 15 minutos.']);
+        echo json_encode(['ok' => false, 'error' => 'Se alcanzó el límite de intentos. Probá más tarde.']);
         exit;
     }
 
@@ -78,9 +78,10 @@ if ($accion === 'login') {
                 cfg('DB_USER'), cfg('DB_PASS'),
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
             );
-            $st = $ctl->prepare("SELECT suscripcion_estado FROM clientes WHERE db_nombre = ? AND estado = 'activo' LIMIT 1");
+            $st = $ctl->prepare("SELECT suscripcion_estado, COALESCE(suscripcion_exenta,0) AS suscripcion_exenta FROM clientes WHERE db_nombre = ? AND estado = 'activo' LIMIT 1");
             $st->execute([$GLOBALS['TENANT_DB'] ?? '']);
-            $sinSaldo = $st->fetchColumn() === 'sin_saldo';
+            $suscripcion = $st->fetch(PDO::FETCH_ASSOC);
+            $sinSaldo = empty($suscripcion['suscripcion_exenta']) && ($suscripcion['suscripcion_estado'] ?? '') === 'sin_saldo';
         } catch (Throwable $e) {
             error_log('crm_login: no se pudo consultar goldpaw_control: ' . $e->getMessage());
         }

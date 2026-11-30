@@ -10,8 +10,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Avisos de bonos, fichas de regalo y promos. Desde Android 13 hay que
-         pedirlo en runtime; en 12 y anteriores alcanza con declararlo. El
-         widget lo pide sobre un gesto del jugador, no de arranque. -->
+         pedirlo en runtime; MainActivity lo solicita al abrir la app y el
+         asistente ofrece un acceso a Ajustes si el permiso ya fue bloqueado. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- PEDIR QUEDAR FUERA DE LA OPTIMIZACION DE BATERIA.

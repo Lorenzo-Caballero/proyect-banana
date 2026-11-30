@@ -1,21 +1,29 @@
 # GOLDPAW — app Android
 
-La plataforma corre en un **WebView como documento principal**, no en un iframe.
-Ese es todo el truco: al no ser contenido de tercero, el navegador no le parte el
-almacenamiento ni le bloquea las cookies, así que **el login cierra normal**. Y
-como el WebView es tuyo, se le puede inyectar el asistente adentro de la página
-de la plataforma con `evaluateJavascript`, sin proxy y sin pedirle nada al
-operador.
+La app abre la plataforma en un **WebView como documento principal**, bajo el
+origen estable configurado en `Config.kt` (hoy `https://ganamoscrm.online`). El
+WebView conserva sus cookies y almacenamiento entre aperturas; el APK no borra
+la sesión al pausarse o cerrarse. Eso evita cierres locales, pero Ganamos todavía
+puede vencer o invalidar una sesión desde su servidor. Cambiar el dominio visible
+de la app también crea otro almacén de cookies y requiere volver a iniciar sesión.
 
 ```
-MainActivity ──► WebView ──► https://ganamos7.com/home   (sesión de primera parte)
+MainActivity ──► WebView ──► Config.SITIO/home   (origen estable de la app)
                     │
                     └── inyecta widget.js ──► el asistente flota sobre la plataforma
                                               y aparece cuando existe `ig_token`
 ```
 
-La URL de arranque es la constante `INICIO` en `MainActivity.kt`. Cambiarla
-requiere recompilar y redistribuir el APK.
+La URL de arranque sale de `Config.SITIO`. Cambiarla requiere recompilar y
+redistribuir el APK; las cookies de un dominio no se comparten con otro.
+El proxy inverso debe reescribir al origen de la app las cookies emitidas por
+cada dominio upstream configurado. Si se rota el upstream y no se actualiza esa
+reescritura, el navegador puede rechazar la cookie y pedir login otra vez.
+Una expiración de sesión del servidor no debe desregistrar el teléfono de las
+notificaciones: solo un cierre de sesión voluntario lo desvincula, para que la
+persona siga recibiendo avisos y pueda volver a entrar.
+
+El upstream activo del reproductor es `ganamos.net`. Se eligió tras comprobar desde el VPS la página, el endpoint de sesión y los archivos del sitio, todos con TLS válido. Nginx verifica el certificado upstream y reescribe sus cookies al dominio estable de la app. Los dominios de agentes del panel siguen siendo una configuración aparte.
 
 ## Qué hay acá
 
@@ -95,19 +103,17 @@ Para subir de versión, tocá `versionCode` (entero, siempre hacia arriba) y
 
 ## Notificaciones (bonos, fichas, promos)
 
-**Sin Firebase.** El server deja los avisos en una cola y el celular los va a
-buscar: `SondeoWorker` (WorkManager) cada 15 minutos, aunque la app esté
-cerrada. Eso evita tener que mantener un proyecto Firebase y un
-`google-services.json`, a cambio de que el aviso pueda demorar hasta ~15 min
-(15 es el mínimo que Android permite para trabajo periódico; Doze puede
-estirarlo). Con la app abierta no se nota: el widget sondea cada 25 s y lo
-muestra como tarjeta en pantalla.
+Hay dos caminos. Firebase Cloud Messaging (FCM) avisa en segundos; WorkManager
+consulta la cola como respaldo, con un mínimo de 15 minutos entre corridas y
+posibles demoras adicionales por Android y el fabricante. Con la app abierta, el
+widget consulta cada 25 segundos y muestra los avisos en pantalla.
 
 ```
 widget.js ──registra el celular──► api/notificaciones.php   (device_id + usuario)
     │
-    └──GoldpawApp.vincular()──► SharedPreferences ──► SondeoWorker
-                                                        └─► barra de Android
+    ├──GoldpawApp.vincular()──► SharedPreferences ──► SondeoWorker (respaldo)
+    └──FCM ─────────────────────────────────────────► barra de Android (rápido)
+         └──app abierta: MensajesFCM dibuja el mismo aviso con su ID/tag
 ```
 
 Tres cosas que parecen detalles y no lo son:
@@ -115,6 +121,9 @@ Tres cosas que parecen detalles y no lo son:
 - **El worker chequea el permiso ANTES de pedir la lista.** El server marca los
   avisos como entregados al devolverlos, así que pedirlos sin poder mostrarlos
   los quemaría para siempre.
+- **Con la app abierta, el push se dibuja desde el payload FCM.** Firebase no
+  lo muestra automáticamente en primer plano; `MensajesFCM` usa el ID y la misma
+  etiqueta que el sondeo para que el aviso no se pierda ni se duplique.
 - **El puente `GoldpawApp` pide un token.** `addJavascriptInterface` lo expone a
   *todos* los frames del WebView, y los juegos vienen en iframes de otros
   dominios. El token sale al azar en cada arranque y se inyecta en
@@ -124,6 +133,12 @@ Tres cosas que parecen detalles y no lo son:
 - **El sondeo manda User-Agent de navegador.** El WAF de Hostinger corta lo que
   no lo parece; sin eso el worker vuelve bloqueado. El widget no tiene el
   problema porque corre adentro del WebView.
+
+El envío depende también de que Android permita las notificaciones y de que el
+token FCM del dispositivo siga vigente. La app renueva el token y actualiza el
+estado al abrirse. Xiaomi y algunas capas Android pueden exigir habilitar inicio
+automático o quitar restricciones de batería manualmente; el APK no puede
+forzar esos ajustes.
 
 El permiso de Android 13+ se pide **al arrancar la app**, y desde un solo lugar.
 Eso último importa: Android muestra el diálogo **dos veces** y después lo bloquea

@@ -66,13 +66,31 @@ try {
     salir(['ok' => false, 'error' => 'No se pudo conectar a la base de control'], 500);
 }
 
-$st = $ctl->prepare("SELECT id, agente_usuario, agente_password FROM clientes WHERE db_nombre = ? AND estado = 'activo' LIMIT 1");
+$tienePlataforma = true;
+try { $ctl->query('SELECT plataforma_juego FROM clientes LIMIT 0'); }
+catch (Throwable $e) { $tienePlataforma = false; }
+$selectPlataforma = $tienePlataforma ? 'plataforma_juego' : "'ganamos_online' AS plataforma_juego";
+$tieneVipCols = true;
+try { $ctl->query('SELECT agente_api_key_enc, agente_api_password_enc, agente_api_session_enc, agente_api_agent_id, agente_api_verificado_en FROM clientes LIMIT 0'); }
+catch (Throwable $e) { $tieneVipCols = false; }
+$selectVip = $tieneVipCols
+    ? ',agente_api_key_enc,agente_api_password_enc,agente_api_session_enc,agente_api_agent_id,agente_api_verificado_en'
+    : ',NULL AS agente_api_key_enc,NULL AS agente_api_password_enc,NULL AS agente_api_session_enc,NULL AS agente_api_agent_id,NULL AS agente_api_verificado_en';
+$st = $ctl->prepare("SELECT id, agente_usuario, agente_password, $selectPlataforma $selectVip
+                       FROM clientes WHERE db_nombre = ? AND estado = 'activo' LIMIT 1");
 $st->execute([(string)($GLOBALS['TENANT_DB'] ?? '')]);
 $cliente = $st->fetch();
 if (!$cliente) { salir(['ok' => false, 'error' => 'cliente no resuelto'], 500); }
+$plataforma = (string)($cliente['plataforma_juego'] ?? 'ganamos_online');
+$vipSecretStoreReady = strlen(cfg('CRM_SECRET_ENCRYPTION_KEY')) >= 32;
 
 $cargada = trim((string)($cliente['agente_usuario'] ?? '')) !== ''
-        && trim((string)($cliente['agente_password'] ?? '')) !== '';
+        && ($plataforma === 'ganamos_vip'
+            ? trim((string)($cliente['agente_api_password_enc'] ?? '')) !== ''
+            : trim((string)($cliente['agente_password'] ?? '')) !== '');
+$vipKeyCargada = trim((string)($cliente['agente_api_key_enc'] ?? '')) !== '';
+$vipVerificado = (int)($cliente['agente_api_agent_id'] ?? 0) > 0
+              && trim((string)($cliente['agente_api_session_enc'] ?? '')) !== '';
 $cuentaCompartida = false;
 if (trim((string)($cliente['agente_usuario'] ?? '')) !== '') {
     try {
@@ -80,9 +98,12 @@ if (trim((string)($cliente['agente_usuario'] ?? '')) !== '') {
             "SELECT 1 FROM clientes
               WHERE estado='activo' AND id<>?
                 AND LOWER(TRIM(COALESCE(agente_usuario,'')))=LOWER(TRIM(?))
+                " . ($tienePlataforma ? 'AND plataforma_juego=?' : '') . "
               LIMIT 1"
         );
-        $dupActual->execute([(int)$cliente['id'], (string)$cliente['agente_usuario']]);
+        $paramsDup = [(int)$cliente['id'], (string)$cliente['agente_usuario']];
+        if ($tienePlataforma) { $paramsDup[] = $plataforma; }
+        $dupActual->execute($paramsDup);
         $cuentaCompartida = $dupActual->fetchColumn() !== false;
     } catch (Throwable $e) {
         error_log('crm_integracion: no pude comprobar credenciales compartidas: ' . $e->getMessage());
@@ -102,6 +123,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['accion'] ?? '') === 'estado'
     salir([
         'ok'       => true,
         'usuario'  => (string)($cliente['agente_usuario'] ?? ''),
+        'plataforma_juego' => $plataforma,
+        'integracion_disponible' => $plataforma === 'ganamos_online',
+        'host_api' => $plataforma === 'ganamos_vip' ? 'ganamosvip-api.net' : null,
+        'vip_key_cargada' => $plataforma === 'ganamos_vip' && $vipKeyCargada,
+        'vip_secret_store_ready' => $plataforma === 'ganamos_vip' && $vipSecretStoreReady,
+        'vip_verificado' => $plataforma === 'ganamos_vip' && $vipVerificado,
+        'vip_verificado_en' => $plataforma === 'ganamos_vip' ? ($cliente['agente_api_verificado_en'] ?? null) : null,
         'cargada'  => $cargada,
         'cuenta_compartida' => $cuentaCompartida,
         'usuarios' => $usuarios,
@@ -112,7 +140,88 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $body   = json_decode(file_get_contents('php://input'), true) ?: [];
     $accion = (string)($body['accion'] ?? '');
 
+    if ($accion === 'guardar_vip') {
+        if ($plataforma !== 'ganamos_vip') {
+            salir(['ok' => false, 'error' => 'Este guardado es solo para un tenant GanamosVIP.'], 409);
+        }
+        if (!$tieneVipCols) {
+            salir(['ok' => false, 'error' => 'Falta aplicar la migración VIP; no se guardó ningún secreto.'], 409);
+        }
+        if (!$vipSecretStoreReady) {
+            salir(['ok' => false, 'error' => 'El servidor aún no está preparado para guardar secretos. Falta configurar CRM_SECRET_ENCRYPTION_KEY; no se guardó nada.'], 503);
+        }
+        $usr = trim((string)($body['usuario'] ?? ''));
+        $pass = (string)($body['password'] ?? '');
+        $apiKey = trim((string)($body['api_key'] ?? ''));
+        if ($usr === '' || $pass === '' || ($apiKey === '' && !$vipKeyCargada)) {
+            salir(['ok' => false, 'error' => 'Completá usuario y contraseña; el token API VIP es obligatorio la primera vez.'], 422);
+        }
+        if (mb_strlen($usr) > 120 || mb_strlen($pass) > 190 || ($apiKey !== '' && (strlen($apiKey) < 16 || strlen($apiKey) > 4096))) {
+            salir(['ok' => false, 'error' => 'Alguno de los datos excede el formato admitido.'], 422);
+        }
+        try {
+            $dup = $ctl->prepare(
+                "SELECT id FROM clientes WHERE estado='activo' AND id<>?
+                   AND LOWER(TRIM(COALESCE(agente_usuario,'')))=LOWER(TRIM(?))
+                   AND plataforma_juego='ganamos_vip' LIMIT 1"
+            );
+            $dup->execute([(int)$cliente['id'], $usr]);
+            if ($dup->fetchColumn() !== false) {
+                salir(['ok' => false, 'error' => 'Esta cuenta de agente VIP ya está conectada a otro cliente. Para mantener los datos separados, cada tenant requiere su propia cuenta agente.'], 409);
+            }
+            require_once __DIR__ . '/ganamosvip_api.php';
+            $passEnc = ganamosvip_secret_encrypt($pass, (int)$cliente['id'], 'agent_password');
+            $params = [$usr, $passEnc];
+            $setKey = '';
+            if ($apiKey !== '') {
+                $setKey = ',agente_api_key_enc=?';
+                $params[] = ganamosvip_secret_encrypt($apiKey, (int)$cliente['id'], 'api_key');
+            }
+            $params[] = (int)$cliente['id'];
+            $ctl->prepare(
+                'UPDATE clientes SET agente_usuario=?,agente_password=NULL,agente_api_password_enc=?' . $setKey . ',
+                    agente_api_session_enc=NULL,agente_api_agent_id=NULL,agente_api_verificado_en=NULL WHERE id=?'
+            )->execute($params);
+        } catch (GanamosVipApiException $e) {
+            salir(['ok' => false, 'error' => $e->getMessage()], 500);
+        } catch (Throwable $e) {
+            error_log('crm_integracion guardar_vip: ' . $e->getMessage());
+            salir(['ok' => false, 'error' => 'No se pudieron guardar las credenciales VIP.'], 500);
+        }
+        salir(['ok' => true, 'aviso' => 'Datos VIP guardados cifrados. Falta validar la sesión del agente.']);
+    }
+
+    if ($accion === 'probar_vip') {
+        if ($plataforma !== 'ganamos_vip') {
+            salir(['ok' => false, 'error' => 'Este chequeo es solo para un tenant GanamosVIP.'], 409);
+        }
+        if (!$tieneVipCols || !$cargada || !$vipKeyCargada) {
+            salir(['ok' => false, 'error' => 'Primero guardá las credenciales y el token API VIP.'], 409);
+        }
+        if (!$vipSecretStoreReady) {
+            salir(['ok' => false, 'error' => 'El servidor aún no está preparado para leer secretos VIP.'], 503);
+        }
+        try {
+            require_once __DIR__ . '/ganamosvip_api.php';
+            $passwordVip = ganamosvip_secret_decrypt((string)$cliente['agente_api_password_enc'], (int)$cliente['id'], 'agent_password');
+            $sesion = ganamosvip_verificar_agente((string)$cliente['agente_usuario'], $passwordVip);
+            $ctl->prepare(
+                'UPDATE clientes SET agente_api_session_enc=?,agente_api_agent_id=?,agente_api_verificado_en=NOW() WHERE id=?'
+            )->execute([ganamosvip_secret_encrypt($sesion['session'], (int)$cliente['id'], 'agent_session'), (int)$sesion['agent_id'], (int)$cliente['id']]);
+        } catch (GanamosVipApiException $e) {
+            salir(['ok' => false, 'error' => $e->getMessage()], 502);
+        } catch (Throwable $e) {
+            error_log('crm_integracion probar_vip: ' . $e->getMessage());
+            salir(['ok' => false, 'error' => 'No se pudo validar el agente con la API VIP.'], 500);
+        }
+        salir(['ok' => true, 'agent_id' => (int)$sesion['agent_id'],
+            'aviso' => 'Agente verificado y sesión API guardada cifrada. El token se validará con la primera consulta protegida.']);
+    }
+
     if ($accion === 'guardar') {
+        if ($plataforma !== 'ganamos_online') {
+            salir(['ok' => false, 'error' => 'La integración GanamosVIP todavía no está habilitada en este tenant. No guardé ni envié las credenciales.'], 409);
+        }
         $usr  = trim((string)($body['usuario'] ?? ''));
         $pass = (string)($body['password'] ?? '');
         if ($usr === '') {
@@ -133,9 +242,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 "SELECT id FROM clientes
                   WHERE estado='activo' AND id<>?
                     AND LOWER(TRIM(COALESCE(agente_usuario,'')))=LOWER(TRIM(?))
+                    " . ($tienePlataforma ? 'AND plataforma_juego=?' : '') . "
                   LIMIT 1"
             );
-            $dup->execute([(int)$cliente['id'], $usr]);
+            $paramsDup = [(int)$cliente['id'], $usr];
+            if ($tienePlataforma) { $paramsDup[] = $plataforma; }
+            $dup->execute($paramsDup);
             if ($dup->fetchColumn() !== false) {
                 salir(['ok' => false, 'error' => 'Esta cuenta de agente ya está conectada a otro cliente. Cada CRM necesita sus propias credenciales de Ganamos para mantener separados los jugadores.'], 409);
             }

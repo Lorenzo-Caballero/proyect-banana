@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS bancos_ganamos (
   -- por ese id y no duplica entradas al correr de nuevo.
   id_ganamos     BIGINT       NOT NULL PRIMARY KEY,
   titular        VARCHAR(160) NULL,
-  -- El dato que el jugador copia: puede ser un alias ("ganamos1010") o un
+  -- El dato que el jugador copia: puede ser un alias ("alias.ejemplo") o un
   -- CBU/CVU. Cual de los dos lo dice `tipo`.
   details        VARCHAR(190) NOT NULL,
   tipo           VARCHAR(40)  NULL COMMENT 'Lo que ganamos llama "bank": Alias, CBU, ...',

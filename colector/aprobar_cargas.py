@@ -1090,7 +1090,7 @@ def una_pasada(ctx, solo_ver: bool, dias: int) -> int:
             log.info("  #%s %s: [SAFE] fuera de whitelist, no aprueba", rid, usr)
             continue
 
-        if bono > 0 and not fijar_bono(ctx, rid, bono):
+        if (bono > 0 or d.get("manual")) and not fijar_bono(ctx, rid, bono):
             # Sin confirmar: la solicitud sigue 'esperando' con su transferencia
             # reclamada y la proxima vuelta se reintenta entera.
             continue
@@ -1296,9 +1296,16 @@ LIBRO_DIAS     = int(os.environ.get("LIBRO_DIAS", "30"))
 # tardías y corrige cualquier hueco del tramo corto.
 LIBRO_DIAS_RECIENTE = max(1, int(os.environ.get("LIBRO_DIAS_RECIENTE", "2")))
 LIBRO_RECONCILIAR_CADA_H = max(1, int(os.environ.get("LIBRO_RECONCILIAR_CADA_H", "24")))
-_LIBRO_MARCA   = "/tmp/gp_libro_visto"
-_LIBRO_COMPLETO_MARCA = "/tmp/gp_libro_completo_visto"
-_LIBRO_COMPLETO_INTENTO = "/tmp/gp_libro_completo_intento"
+# El historial puede concentrar cientos de operaciones en dos días. Pedir 500
+# por página reduce las lecturas consecutivas; el panel puede aplicar un tope
+# propio y devolver 50, por eso la paginación sigue detectando páginas llenas.
+LIBRO_POR_PAGINA = max(50, min(500, int(os.environ.get("LIBRO_POR_PAGINA", "500"))))
+# Estas marcas deben sobrevivir al reinicio del contenedor. Si desaparecen,
+# cada arranque repite el backfill de 30 días y vuelve a disparar el rate limit.
+_ESTADO_COLECTOR = "/datos" if os.path.isdir("/datos") else tempfile.gettempdir()
+_LIBRO_MARCA   = os.path.join(_ESTADO_COLECTOR, "gp_libro_visto")
+_LIBRO_COMPLETO_MARCA = os.path.join(_ESTADO_COLECTOR, "gp_libro_completo_visto")
+_LIBRO_COMPLETO_INTENTO = os.path.join(_ESTADO_COLECTOR, "gp_libro_completo_intento")
 HISTORIAL      = f"{PANEL_API}/agent_admin/payment/requests/history/"
 
 
@@ -1400,7 +1407,7 @@ def _libro_paginas(ctx, tipo: int, dias: int, max_paginas: int = 2000) -> list:
             # +1 dia de margen, mismo motivo que en una_pasada(): el server
             # agrupa por fecha con un desfasaje respecto del reloj local.
             "date_to": (hoy + timedelta(days=1)).isoformat(),
-            "count": 50,
+            "count": LIBRO_POR_PAGINA,
             "page": pagina,
         }
         # El challenge de ServicePipe contesta 200 con HTML, y seguir paginando
@@ -1590,10 +1597,14 @@ USUARIOS_POR_PAGINA = int(os.environ.get("USUARIOS_POR_PAGINA", "500"))
 # chicas. Más importante: un barrido largo emite muchas lecturas consecutivas
 # y es el patrón que dispara el rate limit. Repartimos el barrido entre vueltas
 # del worker, guardando la próxima página en `_USUARIOS_PAGINA`.
-USUARIOS_PAGINAS_POR_PASADA = max(1, int(os.environ.get("USUARIOS_PAGINAS_POR_PASADA", "6")))
+# Leandro supera las 10.000 filas: 6 páginas por minuto agotaban el límite del
+# panel antes de completar el padrón y el fusible pausaba también otras lecturas.
+# Dos por vuelta distribuyen el mismo barrido en más minutos sin ráfagas; los
+# saldos de usuarios activos siguen refrescándose en cada pasada del minuto.
+USUARIOS_PAGINAS_POR_PASADA = max(1, int(os.environ.get("USUARIOS_PAGINAS_POR_PASADA", "2")))
 USUARIOS_POR_POST = 300      # tamano del lote hacia nuestro server
 USUARIOS_MAX_PAGINAS = 200   # 10.000 jugadores: freno duro, no un limite real
-_USUARIOS_MARCA = "/tmp/gp_usuarios_visto"
+_USUARIOS_MARCA = os.path.join(_ESTADO_COLECTOR, "gp_usuarios_visto")
 
 # CUANTO PUEDE DURAR UN BARRIDO ANTES DE CORTARLO Y SEGUIR EN LA PROXIMA.
 #
@@ -1622,7 +1633,7 @@ _USUARIOS_MARCA = "/tmp/gp_usuarios_visto"
 # stock y los retiros; si el recorrido tarda más se corta sin marcar como
 # leídas las filas que todavía no se consultaron.
 USUARIOS_MAX_SEG = int(os.environ.get("USUARIOS_MAX_SEG", "35"))
-_USUARIOS_PAGINA = "/tmp/gp_usuarios_pagina"
+_USUARIOS_PAGINA = os.path.join(_ESTADO_COLECTOR, "gp_usuarios_pagina")
 
 
 def _pagina_inicial() -> int:

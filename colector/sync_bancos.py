@@ -20,8 +20,8 @@ medias manda jugadores a una cuenta equivocada.
 
 DE DONDE SALE
     GET https://agents.ganamosonline.com/api/agent_admin/banks/
-    {"result": [{"id":8901, "titular":"nahuel cencopay",
-                 "details":"ganamos1010", "bank":"Alias"}, ...]}
+    {"result": [{"id":8901, "titular":"titular de ejemplo",
+                 "details":"alias.ejemplo", "bank":"Alias"}, ...]}
 
 `details` es el dato que el jugador copia (alias o CBU) y `bank` dice cual de
 los dos es. El ORDEN importa: segun las pruebas, la plataforma le muestra al
@@ -200,7 +200,8 @@ def una_pasada(headless: bool, solo_ver: bool) -> int:
         log.info("Leidos %d datos bancarios del panel", len(bancos))
         for i, b in enumerate(bancos):
             marca = "  <- la que ve el jugador" if i == 0 else ""
-            log.info("  %d. [%s] %s -> %s%s", i + 1, b["bank"], b["titular"], b["details"], marca)
+            # No dejar titulares, alias ni CVU en los logs del VPS.
+            log.info("  %d. dato bancario tipo [%s]%s", i + 1, b["bank"] or "sin tipo", marca)
         if len(bancos) > 1:
             log.warning("Hay %d billeteras cargadas en el panel. Con mas de una, el "
                         "jugador podria transferir a cualquiera, y el colector tiene "

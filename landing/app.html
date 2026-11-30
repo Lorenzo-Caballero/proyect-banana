@@ -89,12 +89,12 @@
   <div class="split">
     <div class="gamewrap">
       <!-- Vista previa no interactiva. El juego real se abre en pestaña nueva. -->
-      <iframe class="game" id="game" src="https://ganamos7.com/home"
+      <iframe class="game" id="game" src="/home"
               title="Vista previa del juego" tabindex="-1" aria-hidden="true"
               allow="fullscreen; autoplay" referrerpolicy="no-referrer-when-downgrade"></iframe>
       <div class="playover">
         <div class="playcard">
-          <h3>Jugá en ganamos7</h3>
+          <h3>Jugá en Ganamos</h3>
           <p>El juego se abre en una pestaña nueva. El navegador no permite iniciar
              sesión dentro de un iframe de otro dominio, así que el login tiene que
              hacerse en su propia pestaña.</p>
@@ -122,7 +122,7 @@
 
   // Juego en pestaña nueva: es la unica forma de que el login de la plataforma
   // funcione (en el iframe las cookies/localStorage van particionados).
-  const JUEGO_URL = 'https://ganamos7.com/';
+  const JUEGO_URL = new URL('/home', location.origin).href;
   $('abrirJuego').addEventListener('click', ()=>{
     window.open(JUEGO_URL, 'goldpaw_juego', 'noopener');
   });
